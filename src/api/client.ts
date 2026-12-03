@@ -1,5 +1,6 @@
 /**
- * The one HTTP client for the app. Every request goes to API_URL.
+ * The one HTTP client for the app. Requests go to API_URL, except the transit
+ * routes in TRANSIT_ROUTES, which go to TRANSIT_API_URL when it is set.
  *
  * Responses are validated with the backend's own zod schemas (@wm/shared).
  * `schema.parse` throws on any mismatch, so if the backend's contract drifts
@@ -9,7 +10,13 @@
 import {ErrorResponse, TokenPair} from '@wm/shared';
 import type {z} from 'zod';
 
-import {API_URL, COLD_START_TIMEOUT_MS, REQUEST_TIMEOUT_MS} from './config';
+import {
+  API_URL,
+  COLD_START_TIMEOUT_MS,
+  REQUEST_TIMEOUT_MS,
+  TRANSIT_API_KEY,
+  TRANSIT_API_URL,
+} from './config';
 import {clearTokens, getAccessToken, getRefreshToken, setTokens} from './tokens';
 
 export class ApiError extends Error {
@@ -49,6 +56,20 @@ export type RawResponse = {
   json: unknown;
 };
 
+/**
+ * Requests served by the transit API. Rail and Metra arrivals and every other
+ * layer stay on API_URL until the transit API serves them.
+ */
+const TRANSIT_ROUTES: ((path: string, query?: Query) => boolean)[] = [
+  path => path === '/v1/layers/bus-stops',
+  (path, query) => path === '/v1/transit/arrivals' && query?.mode === 'bus',
+];
+
+/** True when this request goes to the transit API instead of API_URL. */
+export function isTransitRequest(path: string, query?: Query): boolean {
+  return Boolean(TRANSIT_API_URL) && TRANSIT_ROUTES.some(matches => matches(path, query));
+}
+
 export function buildUrl(path: string, query?: Query): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query ?? {})) {
@@ -57,7 +78,8 @@ export function buildUrl(path: string, query?: Query): string {
     }
   }
   const qs = params.toString();
-  return `${API_URL}${path}${qs ? `?${qs}` : ''}`;
+  const base = isTransitRequest(path, query) ? TRANSIT_API_URL : API_URL;
+  return `${base}${path}${qs ? `?${qs}` : ''}`;
 }
 
 /**
@@ -73,7 +95,9 @@ export async function apiFetch(path: string, options: RequestOptions = {}): Prom
     return await send(path, options);
   } catch (error) {
     const unauthorized = error instanceof ApiError && error.statusCode === 401;
-    if (unauthorized && !options.anonymous && getRefreshToken() && (await refreshSession())) {
+    // The transit API's 401 is about the app key, not the user's session.
+    const transit = isTransitRequest(path, options.query);
+    if (unauthorized && !transit && !options.anonymous && getRefreshToken() && (await refreshSession())) {
       return send(path, options);
     }
     throw error;
@@ -156,9 +180,15 @@ async function send(path: string, options: RequestOptions): Promise<RawResponse>
   if (options.etag) {
     headers['If-None-Match'] = options.etag;
   }
-  const token = options.anonymous ? undefined : getAccessToken();
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
+  const transit = isTransitRequest(path, options.query);
+  if (transit) {
+    // The user's session token belongs to API_URL; never send it elsewhere.
+    headers['x-api-key'] = TRANSIT_API_KEY;
+  } else {
+    const token = options.anonymous ? undefined : getAccessToken();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
   }
 
   let response: Response;
@@ -177,7 +207,7 @@ async function send(path: string, options: RequestOptions): Promise<RawResponse>
         ? options.signal?.aborted
           ? 'Request cancelled'
           : `Request timed out after ${timeoutMs / 1000}s`
-        : `Could not reach the API at ${API_URL}`,
+        : `Could not reach the API at ${transit ? TRANSIT_API_URL : API_URL}`,
       url,
     );
   } finally {

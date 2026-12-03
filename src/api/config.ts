@@ -30,3 +30,15 @@ export const REQUEST_TIMEOUT_MS = 10_000;
  * normal timeout applies.
  */
 export const COLD_START_TIMEOUT_MS = 30_000;
+
+/**
+ * The transit API (commuter-assistant on AWS). Bus stops and bus arrivals go
+ * there instead of API_URL; see TRANSIT_ROUTES in client.ts. Unset means every
+ * request still goes to API_URL, so a build without it behaves as before.
+ *
+ * TRANSIT_API_KEY is sent as `x-api-key`. It ships in the bundle like every
+ * other value here: it identifies the app, it is not a secret.
+ */
+const env = Config as Record<string, string | undefined>;
+export const TRANSIT_API_URL = (env.TRANSIT_API_URL ?? '').replace(/\/+$/, '');
+export const TRANSIT_API_KEY = env.TRANSIT_API_KEY ?? '';

@@ -10,5 +10,7 @@ module.exports = {
   __esModule: true,
   default: {
     API_URL: 'http://api.test',
+    TRANSIT_API_URL: 'http://transit.test',
+    TRANSIT_API_KEY: 'test-key',
   },
 };
