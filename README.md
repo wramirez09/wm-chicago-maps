@@ -184,6 +184,11 @@ Three behaviours worth knowing before changing the ranking:
 - Stations with the same name *and* the same serving lines are collapsed —
   that pattern means one platform split across two OSM records.
 
+Corners work too: "State and Lake" (or `&`, `/`, `at`) is resolved in
+`src/search/intersections.ts` from the street geometry, and forgives a one-letter
+slip when the two streets really meet. It only knows streets in the arterials
+layer, so a corner on a smaller street is not found.
+
 Street addresses come from the backend instead of the local index: `SearchBar`
 debounces the query into `GET /v1/geocode` (minimum 3 characters) and shows its
 hits alongside the local ones, so "1060 W Addison" resolves. A failed or

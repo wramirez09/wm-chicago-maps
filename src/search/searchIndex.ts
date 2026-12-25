@@ -4,7 +4,8 @@
  * No request is made per keystroke. The index is built from collections the
  * map has already loaded (and persisted), so results appear as fast as the
  * user types, including offline once layers are cached. The trade-off is
- * scope: it finds streets, expressways, CTA stations and landmarks, but *not*
+ * scope: it finds streets, the corners where they meet (see intersections.ts),
+ * expressways, CTA stations and landmarks, but *not*
  * street addresses ("1060 W Addison"), which would need a geocoding endpoint.
  */
 import type {PlaceCollection} from '@wm/shared';
@@ -17,6 +18,7 @@ import type {
 } from '../api/types';
 import {LAYER_ACCENT, type LayerKey} from '../config/layers';
 import {MAX_ZOOM, MIN_ZOOM} from '../config/map';
+import {buildStreet, findCrossings, type Street} from './intersections';
 
 /** Whatever collections have loaded; a missing one just contributes nothing. */
 export type SearchSources = {
@@ -32,7 +34,8 @@ export type SearchResultKind =
   | 'station'
   | 'transit-line'
   | 'expressway'
-  | 'street';
+  | 'street'
+  | 'intersection';
 
 export type SearchResult = {
   id: string;
@@ -57,6 +60,8 @@ const KIND_RANK: Record<SearchResultKind, number> = {
   'transit-line': 2,
   expressway: 3,
   street: 4,
+  // Never ranked against the others: corners are listed after name matches.
+  intersection: 5,
 };
 
 /**
@@ -71,7 +76,10 @@ type Entry = {result: SearchResult; haystack: string; compact: string};
 const MAX_PER_NAME = 2;
 
 /** A built index. Opaque: build with buildSearchIndex, query with searchLocations. */
-export type SearchIndex = {readonly entries: readonly Entry[]};
+export type SearchIndex = {
+  readonly entries: readonly Entry[];
+  readonly streets: readonly Street[];
+};
 
 /**
  * Walks every feature once. ~25k features cost tens of milliseconds, so callers
@@ -79,7 +87,19 @@ export type SearchIndex = {readonly entries: readonly Entry[]};
  * collection changes, not per keystroke.
  */
 export function buildSearchIndex(sources: SearchSources): SearchIndex {
-  return {entries: buildEntries(sources)};
+  const linesByName = new Map<string, [number, number][][]>();
+  for (const {properties, geometry} of sources.arterials?.features ?? []) {
+    const name = properties.name.trim();
+    if (name) {
+      const lines = linesByName.get(name) ?? [];
+      lines.push(geometry.coordinates as [number, number][]);
+      linesByName.set(name, lines);
+    }
+  }
+  return {
+    entries: buildEntries(sources),
+    streets: [...linesByName].map(([name, lines]) => buildStreet(name, lines)),
+  };
 }
 
 export function searchLocations(index: SearchIndex, query: string, limit = 8): SearchResult[] {
@@ -121,6 +141,19 @@ export function searchLocations(index: SearchIndex, query: string, limit = 8): S
     if (picked.length === limit) {
       break;
     }
+  }
+
+  for (const {title, center} of findCrossings(index.streets, query, limit - picked.length)) {
+    picked.push({
+      id: `intersection:${title}:${center.join(',')}`,
+      title,
+      subtitle: 'Intersection',
+      kind: 'intersection',
+      layer: 'arterials',
+      accent: LAYER_ACCENT.arterials,
+      center,
+      zoom: 16,
+    });
   }
 
   return picked;
