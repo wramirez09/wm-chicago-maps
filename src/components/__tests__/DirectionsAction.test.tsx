@@ -2,10 +2,10 @@ import React from 'react';
 import {Text} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 
-import type {RouteResult} from '../../api/types';
+import type {RouteData} from '../../api/route';
 import {DirectionsAction} from '../DirectionsAction';
 
-const ROUTE: RouteResult = {
+const ROUTE: RouteData = {
   mode: 'transit',
   distanceMeters: 10201,
   durationSeconds: 1920,
@@ -13,6 +13,28 @@ const ROUTE: RouteResult = {
   legs: [
     {mode: 'walk', distanceMeters: 298, durationSeconds: 300, instructions: ['Walk 0.2 mi to Harrison']},
     {mode: 'subway', distanceMeters: 9500, durationSeconds: 1260, instructions: ['Board Red Line toward Howard at Harrison']},
+  ],
+};
+
+const BUS_TRIP: RouteData = {
+  ...ROUTE,
+  legs: [
+    {mode: 'walk', distanceMeters: 500, durationSeconds: 480, instructions: ['Head south on S State St.']},
+    {
+      mode: 'bus',
+      distanceMeters: 1900,
+      durationSeconds: 480,
+      instructions: ['Board bus 12 toward Central/Harrison at Roosevelt & State'],
+      line: '12',
+      headsign: 'Central/Harrison',
+      departAt: '2026-12-25T07:51:00-06:00',
+      arriveAt: '2026-12-25T12:05:00-06:00',
+      timesAre: 'scheduled',
+      fromStop: {name: 'Roosevelt & State'},
+      toStop: {name: 'Roosevelt & Morgan'},
+      stops: [{name: 'Roosevelt & Canal'}],
+    },
+    {mode: 'walk', distanceMeters: 20, durationSeconds: 20, instructions: []},
   ],
 };
 
@@ -71,10 +93,63 @@ describe('DirectionsAction', () => {
     expect(texts().join()).not.toContain('Board Red Line');
 
     await pressText('Steps');
-    expect(texts()).toContain('2. Board Red Line toward Howard at Harrison');
+    // Legs without the detailed fields fall back to their instructions.
+    expect(texts()).toEqual(expect.arrayContaining(['🚶 Walk', '🚇 Train', '21 min', 'Board Red Line toward Howard at Harrison']));
 
     await pressText('Clear');
     expect(onClear).toHaveBeenCalled();
+  });
+
+  it('groups a transit trip into walk, ride, walk', async () => {
+    const {texts, pressText} = await render({mode: 'transit', route: BUS_TRIP});
+    await pressText('Steps');
+
+    expect(texts()).toEqual(
+      expect.arrayContaining([
+        '🚶 Walk to Roosevelt & State',
+        '🚌 Bus 12 toward Central/Harrison',
+        '7:51 AM · Board at Roosevelt & State',
+        '12:05 PM · Get off at Roosevelt & Morgan',
+        'Scheduled times, not live',
+        '🚶 Walk',
+        // 20 seconds: never "0 min".
+        '1 min',
+      ]),
+    );
+    expect(texts()).not.toContain('Roosevelt & Canal');
+    expect(texts()).not.toContain('Head south on S State St.');
+
+    await pressText('Ride 2 stops');
+    expect(texts()).toContain('Roosevelt & Canal');
+
+    await pressText('Show turns');
+    expect(texts()).toContain('Head south on S State St.');
+  });
+
+  it('joins two walks in a row into one', async () => {
+    const [walk, ...rest] = BUS_TRIP.legs;
+    const legs = [
+      {...walk, instructions: ['Head south', 'Arrive at the entrance.']},
+      {...walk, durationSeconds: 60, instructions: ['Go inside']},
+      ...rest,
+    ];
+    const {texts, pressText} = await render({mode: 'transit', route: {...BUS_TRIP, legs}});
+    await pressText('Steps');
+
+    // The first is the mode button.
+    expect(texts().filter(t => t.startsWith('🚶')).slice(1)).toEqual(['🚶 Walk to Roosevelt & State', '🚶 Walk']);
+    expect(texts()).toContain('9 min');
+    await pressText('Show turns');
+    expect(texts()).toEqual(expect.arrayContaining(['Head south', 'Go inside']));
+    expect(texts()).not.toContain('Arrive at the entrance.');
+  });
+
+  it('keeps a numbered list for walking and driving', async () => {
+    const legs = [{mode: 'drive', distanceMeters: 1, durationSeconds: 60, instructions: ['Head north', 'Turn left']}];
+    const {texts, pressText} = await render({mode: 'drive', route: {...ROUTE, mode: 'drive', legs}});
+    await pressText('Steps');
+
+    expect(texts()).toEqual(expect.arrayContaining(['1. Head north', '2. Turn left']));
   });
 
   it('allows a retry of the same mode after an error', async () => {

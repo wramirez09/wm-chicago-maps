@@ -4,12 +4,43 @@
  * Imperative rather than a hook: a route is requested by a button press, for
  * a specific origin and destination, not kept in sync with render.
  */
-import {RouteResult} from '@wm/shared';
+import {RouteLeg, RouteResult} from '@wm/shared';
+import {z} from 'zod';
 
 import {ApiError, apiRequest} from './client';
-import type {RouteResult as RouteResultData} from './types';
 
 type LngLat = readonly [number, number];
+
+/** Extra detail: missing or malformed, it is dropped rather than failing the route. */
+const extra = <T extends z.ZodTypeAny>(schema: T) => schema.optional().catch(undefined);
+
+const RouteStop = z.object({
+  name: z.string(),
+  coordinates: extra(z.tuple([z.number(), z.number()])),
+});
+
+/**
+ * The AWS backend's ride legs carry more than the vendored RouteLeg: what to
+ * board, where and when. All optional, and absent from walking and driving.
+ */
+const DetailedLeg = RouteLeg.extend({
+  /** "Red" or "12", the same names arrivals use. */
+  line: extra(z.string()),
+  color: extra(z.string().regex(/^#[0-9a-f]{6}$/i)),
+  headsign: extra(z.string()),
+  /** ISO 8601 with the local offset. */
+  departAt: extra(z.string()),
+  arriveAt: extra(z.string()),
+  timesAre: extra(z.enum(['scheduled', 'realtime'])),
+  fromStop: extra(RouteStop),
+  toStop: extra(RouteStop),
+  /** The stops in between; neither fromStop nor toStop is repeated. */
+  stops: extra(z.array(RouteStop)),
+});
+const DetailedRoute = RouteResult.extend({legs: z.array(DetailedLeg)});
+
+export type RouteLegData = z.infer<typeof DetailedLeg>;
+export type RouteData = z.infer<typeof DetailedRoute>;
 
 /**
  * The modes the app offers. `drive` is newer than the vendored RouteQuery,
@@ -34,9 +65,9 @@ export async function fetchRoute(
   from: LngLat,
   to: LngLat,
   signal?: AbortSignal,
-): Promise<RouteResultData> {
+): Promise<RouteData> {
   try {
-    return await apiRequest('/v1/route', RouteResult, {
+    return await apiRequest('/v1/route', DetailedRoute, {
       query: {from: `${from[0]},${from[1]}`, to: `${to[0]},${to[1]}`, mode},
       signal,
     });

@@ -24,6 +24,17 @@ describe('fetchRoute', () => {
     restore();
   });
 
+  it('keeps ride details, and drops a malformed one without failing the route', async () => {
+    const ride = {mode: 'subway', distanceMeters: 1, durationSeconds: 60, instructions: ['Board'], line: 'Red', color: 'red', fromStop: {name: 'Harrison'}};
+    const {restore} = mockFetch([{body: {...ROUTE, mode: 'transit', legs: [ride]}}]);
+
+    const route = await fetchRoute('transit', [-87.63, 41.87], [-87.65, 41.95]);
+
+    expect(route.legs[0]).toMatchObject({line: 'Red', fromStop: {name: 'Harrison'}});
+    expect(route.legs[0].color).toBeUndefined();
+    restore();
+  });
+
   it('replaces a 5xx such as "valhalla unavailable" with a readable message', async () => {
     // The exact body the local backend returns when no routing engine is set.
     const {restore} = mockFetch([

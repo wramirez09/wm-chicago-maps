@@ -2,7 +2,7 @@ import {GeoJSONSource, Layer} from '@maplibre/maplibre-react-native';
 import React, {useMemo} from 'react';
 
 import {LABEL_ANCHOR_LAYER_ID} from '../../config/map';
-import type {RouteResult} from '../../api/types';
+import type {RouteData} from '../../api/route';
 
 const SOURCE_ID = 'route';
 
@@ -10,7 +10,7 @@ const SOURCE_ID = 'route';
 const ROUTE_COLOR = '#c026d3';
 
 type Props = {
-  route: RouteResult | null;
+  route: RouteData | null;
 };
 
 /** The route from the user to the selected feature, from GET /v1/route. */

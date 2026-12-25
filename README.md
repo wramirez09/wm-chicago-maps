@@ -90,7 +90,7 @@ Note: this project uses **npm** (`package-lock.json`), not yarn or pnpm.
 | `src/api/queryClient.ts` | Stale times and on-disk persistence of layers and areas |
 | `src/api/storage.ts` | MMKV stores (auth, cache) |
 | `src/api/auth.ts`, `src/api/tokens.ts` | Session: native sign-in, refresh, sign-out; tokens in MMKV (no UI yet) |
-| `src/api/route.ts` | Walking, transit and driving directions from `/v1/route` |
+| `src/api/route.ts` | Walking, transit and driving directions from `/v1/route`, including the ride details the vendored contract does not list |
 | `src/api/schema/` | **Vendored** `@wm/shared` — the backend's zod contract; do not edit |
 | `src/api/types.ts` | TypeScript types inferred from the contract |
 | `src/config/map.ts` | Style URL, fontstacks, label anchor, zoom limits |
@@ -234,12 +234,11 @@ without that every Divvy refresh would re-serialise it.
 ### Not available yet
 
 The API has no endpoint for these yet. The app already calls the ones in the
-first two rows, and they start working when the endpoint exists.
+first row, and they start working when the endpoint exists.
 
 | Feature | Needs |
 | --- | --- |
 | Bus routes, Metra layers, Divvy, areas, events | Their endpoints on the AWS backend, which answer `404` until then |
-| Transit directions | A backend fix: `/v1/route?mode=transit` answers `502` until then. Walking and driving work |
 | Sign-in, vouching, submissions | `/v1/auth/*` and `/v1/me` on the AWS backend |
 | Metra arrivals | Metra support in the backend (`/v1/transit/arrivals?mode=metra` answers `400`, "not implemented yet") |
 | Weather chip | A weather endpoint |

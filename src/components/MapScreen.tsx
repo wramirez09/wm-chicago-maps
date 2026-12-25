@@ -53,7 +53,7 @@ import {
 } from '../config/map';
 import type {GeocodeResult} from '../api/geocode';
 import {type Bbox, useAreas, useLayer, usePlaces} from '../api/hooks';
-import {fetchRoute, type RouteMode} from '../api/route';
+import {fetchRoute, type RouteData, type RouteMode} from '../api/route';
 import type {
   AreaSummary,
   ArterialProperties,
@@ -63,7 +63,6 @@ import type {
   ExpresswayProperties,
   MetraLineProperties,
   MetraStationProperties,
-  RouteResult,
   TransitLineProperties,
   TransitStationProperties,
 } from '../api/types';
@@ -149,7 +148,7 @@ export function MapScreen() {
   const followTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Where the current one-finger touch on the map began; null once handled.
   const touchStart = useRef<TouchPoint | null>(null);
-  const [route, setRoute] = useState<RouteResult | null>(null);
+  const [route, setRoute] = useState<RouteData | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [routeMode, setRouteMode] = useState<RouteMode | null>(null);

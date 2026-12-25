@@ -10,7 +10,6 @@ import type {
   DivvyStation as DivvyStationSchema,
   EventCollection as EventCollectionSchema,
   EventSummary as EventSummarySchema,
-  RouteResult as RouteResultSchema,
 } from '@wm/shared';
 import type {
   ArterialCollection as ArterialCollectionSchema,
@@ -54,4 +53,3 @@ export type AreaSummary = z.infer<typeof AreaSummarySchema>;
 export type DivvyStation = z.infer<typeof DivvyStationSchema>;
 export type EventSummary = z.infer<typeof EventSummarySchema>;
 export type EventCollection = z.infer<typeof EventCollectionSchema>;
-export type RouteResult = z.infer<typeof RouteResultSchema>;

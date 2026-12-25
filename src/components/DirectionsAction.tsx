@@ -1,13 +1,14 @@
 import React, {useState} from 'react';
 import {ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 
-import type {RouteMode} from '../api/route';
-import type {RouteResult} from '../api/types';
+import type {RouteData, RouteMode} from '../api/route';
+import {formatDistance, formatDuration} from '../lib/format';
+import {TransitSteps} from './TransitSteps';
 
 type Props = {
   /** The mode last asked for; null before any request. */
   mode: RouteMode | null;
-  route: RouteResult | null;
+  route: RouteData | null;
   loading: boolean;
   error: string | null;
   onRequest: (mode: RouteMode) => void;
@@ -24,6 +25,9 @@ const MODES: {mode: RouteMode; icon: string; label: string; accessibilityLabel: 
 export function DirectionsAction({mode, route, loading, error, onRequest, onClear}: Props) {
   const [stepsOpen, setStepsOpen] = useState(false);
   const steps = route?.legs.flatMap(leg => leg.instructions) ?? [];
+  // Walking or driving is one list of turns; a trip with a ride in it reads
+  // better one part at a time.
+  const grouped = route?.legs.some(leg => leg.mode !== 'walk' && leg.mode !== 'drive') ?? false;
 
   return (
     <View style={styles.wrapper}>
@@ -78,33 +82,23 @@ export function DirectionsAction({mode, route, loading, error, onRequest, onClea
         </View>
       ) : null}
 
-      {stepsOpen && steps.length > 0 ? (
-        <ScrollView style={styles.steps} testID="route-steps">
-          {steps.map((step, index) => (
-            <Text key={index} style={styles.step}>
-              {index + 1}. {step}
-            </Text>
-          ))}
+      {route && stepsOpen && steps.length > 0 ? (
+        <ScrollView style={grouped ? styles.groupedSteps : styles.steps} testID="route-steps">
+          {grouped ? (
+            <TransitSteps legs={route.legs} />
+          ) : (
+            steps.map((step, index) => (
+              <Text key={index} style={styles.step}>
+                {index + 1}. {step}
+              </Text>
+            ))
+          )}
         </ScrollView>
       ) : null}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );
-}
-
-function formatDuration(seconds: number): string {
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) {
-    return `${minutes} min`;
-  }
-  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-}
-
-/** Miles, because this is a Chicago app; the API answers in metres. */
-function formatDistance(meters: number): string {
-  const miles = meters / 1609.344;
-  return miles < 0.1 ? `${Math.round(miles * 5280)} ft` : `${miles.toFixed(1)} mi`;
 }
 
 const styles = StyleSheet.create({
@@ -128,6 +122,8 @@ const styles = StyleSheet.create({
   link: {fontSize: 13, color: '#2563eb', fontWeight: '600'},
   // Short enough that the card never covers the route it describes.
   steps: {maxHeight: 150},
+  // Taller, so a walk, ride, walk trip fits without scrolling.
+  groupedSteps: {maxHeight: 230},
   step: {fontSize: 13, color: '#374151', lineHeight: 18, marginBottom: 4},
   error: {fontSize: 12, color: '#b91c1c'},
 });
