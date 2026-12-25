@@ -7,6 +7,7 @@ import {
   requestLocationPermission,
 } from '../lib/device/location';
 import {nextRecenterMode, type RecenterMode} from '../lib/recenter';
+import {inked, ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
 
 type Props = {
   mode: RecenterMode;
@@ -15,9 +16,6 @@ type Props = {
   /** Tapped while already following: cycle follow ⇄ heading. */
   onModeChange: (mode: RecenterMode) => void;
 };
-
-const BLUE = '#1a73e8';
-const GREY = '#5f6368';
 
 const LABELS: Record<RecenterMode, string> = {
   off: 'Show my location',
@@ -32,6 +30,8 @@ const LABELS: Record<RecenterMode, string> = {
  * still allows it, and is where a refusal or a missing fix is explained.
  */
 export function LocateButton({mode, onLocated, onModeChange}: Props) {
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
@@ -95,7 +95,7 @@ export function LocateButton({mode, onLocated, onModeChange}: Props) {
         accessibilityLabel={LABELS[mode]}
         accessibilityState={{selected: mode !== 'off', busy}}>
         {busy ? (
-          <ActivityIndicator size="small" color={BLUE} />
+          <ActivityIndicator size="small" color={theme.link} />
         ) : mode === 'heading' ? (
           <HeadingIcon />
         ) : (
@@ -112,7 +112,9 @@ export function LocateButton({mode, onLocated, onModeChange}: Props) {
  * Views so it needs no icon font or asset.
  */
 function CrosshairIcon({active}: {active: boolean}) {
-  const color = active ? BLUE : GREY;
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
+  const color = active ? theme.link : theme.muted;
   return (
     <View testID={active ? 'icon-follow' : 'icon-off'} style={styles.icon}>
       <View style={[styles.tick, styles.tickTop, {backgroundColor: color}]} />
@@ -128,6 +130,7 @@ function CrosshairIcon({active}: {active: boolean}) {
 
 /** Compass mode: a blue arrow pointing up, like Google's navigation arrow. */
 function HeadingIcon() {
+  const styles = useThemedStyles(createStyles);
   return (
     <View testID="icon-heading" style={styles.icon}>
       <View style={styles.arrow} />
@@ -138,60 +141,56 @@ function HeadingIcon() {
 const ICON = 22;
 const RING = 14;
 
-const styles = StyleSheet.create({
-  wrapper: {alignItems: 'flex-end', gap: 8},
-  button: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#ffffff',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    shadowOffset: {width: 0, height: 2},
-    elevation: 4,
-  },
-  icon: {
-    width: ICON,
-    height: ICON,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ring: {
-    width: RING,
-    height: RING,
-    borderRadius: RING / 2,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dot: {width: 6, height: 6, borderRadius: 3, backgroundColor: BLUE},
-  tick: {position: 'absolute', width: 2, height: 4, left: (ICON - 2) / 2},
-  tickTop: {top: 0},
-  tickBottom: {bottom: 0},
-  tickH: {position: 'absolute', width: 4, height: 2, top: (ICON - 2) / 2},
-  tickLeft: {left: 0},
-  tickRight: {right: 0},
-  // A CSS-border triangle, nudged up so its visual centre sits mid-button.
-  arrow: {
-    width: 0,
-    height: 0,
-    marginTop: -2,
-    borderLeftWidth: 8,
-    borderRightWidth: 8,
-    borderBottomWidth: 18,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderBottomColor: BLUE,
-  },
-  message: {
-    maxWidth: 220,
-    backgroundColor: '#111827',
-    borderRadius: 10,
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-  },
-  messageText: {fontSize: 12, color: '#ffffff'},
-});
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    wrapper: {alignItems: 'flex-end', gap: 8},
+    button: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      ...inked(theme),
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    icon: {
+      width: ICON,
+      height: ICON,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    ring: {
+      width: RING,
+      height: RING,
+      borderRadius: RING / 2,
+      borderWidth: 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    dot: {width: 6, height: 6, borderRadius: 3, backgroundColor: theme.link},
+    tick: {position: 'absolute', width: 2, height: 4, left: (ICON - 2) / 2},
+    tickTop: {top: 0},
+    tickBottom: {bottom: 0},
+    tickH: {position: 'absolute', width: 4, height: 2, top: (ICON - 2) / 2},
+    tickLeft: {left: 0},
+    tickRight: {right: 0},
+    // A CSS-border triangle, nudged up so its visual centre sits mid-button.
+    arrow: {
+      width: 0,
+      height: 0,
+      marginTop: -2,
+      borderLeftWidth: 8,
+      borderRightWidth: 8,
+      borderBottomWidth: 18,
+      borderLeftColor: 'transparent',
+      borderRightColor: 'transparent',
+      borderBottomColor: theme.link,
+    },
+    message: {
+      maxWidth: 220,
+      backgroundColor: theme.ink,
+      borderRadius: 10,
+      paddingVertical: 7,
+      paddingHorizontal: 10,
+    },
+    messageText: {...ROUNDED, fontSize: 12, color: '#ffffff'},
+  });

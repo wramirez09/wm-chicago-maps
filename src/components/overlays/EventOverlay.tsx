@@ -7,6 +7,7 @@ import {useEvents, type Bbox} from '../../api/hooks';
 import type {EventSummary} from '../../api/types';
 import {EMPTY_COLLECTION} from '../../lib/geo';
 import type {OverlayPressHandler} from './types';
+import {useTheme} from '../../config/theme';
 
 const SOURCE_ID = 'events';
 
@@ -26,6 +27,7 @@ type Props = {
  * already returns GeoJSON, so no conversion is needed.
  */
 export function EventOverlay({visible, bbox, onPress}: Props) {
+  const theme = useTheme();
   const {data} = useEvents(bbox, {enabled: visible});
   const collection = data ?? EMPTY_COLLECTION;
 
@@ -43,7 +45,7 @@ export function EventOverlay({visible, bbox, onPress}: Props) {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 4, 16, 9],
           'circle-color': LAYER_ACCENT.events,
           'circle-stroke-width': 2,
-          'circle-stroke-color': '#ffffff',
+          'circle-stroke-color': theme.ink,
         }}
       />
       <Layer
@@ -60,8 +62,8 @@ export function EventOverlay({visible, bbox, onPress}: Props) {
           'text-max-width': 10,
         }}
         paint={{
-          'text-color': '#831843',
-          'text-halo-color': '#ffffff',
+          'text-color': theme.label,
+          'text-halo-color': theme.halo,
           'text-halo-width': 1.4,
         }}
       />

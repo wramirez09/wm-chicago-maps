@@ -5,6 +5,7 @@ import {LAYER_ACCENT, type LayerKey} from '../../config/layers';
 import {FONT_BOLD, LABEL_ANCHOR_LAYER_ID} from '../../config/map';
 import {EMPTY_COLLECTION} from '../../lib/geo';
 import type {OverlayPressHandler} from './types';
+import {useTheme} from '../../config/theme';
 
 type Props = {
   layer: Extract<LayerKey, 'neighborhoods'>;
@@ -34,6 +35,7 @@ export function BoundaryOverlay({
   labelMinZoom = 11,
   onPress,
 }: Props) {
+  const theme = useTheme();
   if (!visible) {
     return null;
   }
@@ -81,8 +83,8 @@ export function BoundaryOverlay({
           'text-max-width': 8,
         }}
         paint={{
-          'text-color': accent,
-          'text-halo-color': '#ffffff',
+          'text-color': theme.label,
+          'text-halo-color': theme.halo,
           'text-halo-width': 1.6,
         }}
       />

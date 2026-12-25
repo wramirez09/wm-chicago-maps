@@ -8,6 +8,7 @@ import {
   type LayerKey,
   type LayerVisibility,
 } from '../config/layers';
+import {inked, ROUNDED, type Theme, useThemedStyles} from '../config/theme';
 
 type Props = {
   visibility: LayerVisibility;
@@ -15,6 +16,7 @@ type Props = {
 };
 
 export function LayerToggle({visibility, onToggle}: Props) {
+  const styles = useThemedStyles(createStyles);
   // One scrolling row rather than a wrapping block: with a dozen layers, the
   // wrapped chips grew to three rows and covered the top third of the map.
   return (
@@ -35,7 +37,7 @@ export function LayerToggle({visibility, onToggle}: Props) {
           <Pressable
             key={key}
             onPress={() => onToggle(key)}
-            style={[styles.chip, on && styles.chipOn]}
+            style={styles.chip}
             accessibilityRole="switch"
             accessibilityState={{checked: on}}
             accessibilityLabel={LAYER_LABEL[key]}>
@@ -50,25 +52,20 @@ export function LayerToggle({visibility, onToggle}: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  // Vertical padding so the chips' shadows are not clipped by the scroll view.
-  row: {flexDirection: 'row', gap: 8, paddingVertical: 4, paddingRight: 8},
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    borderRadius: 16,
-    paddingVertical: 6,
-    paddingHorizontal: 11,
-    shadowColor: '#000',
-    shadowOpacity: 0.14,
-    shadowRadius: 6,
-    shadowOffset: {width: 0, height: 2},
-    elevation: 3,
-  },
-  chipOn: {backgroundColor: '#ffffff'},
-  dot: {width: 9, height: 9, borderRadius: 5, borderWidth: 1.5},
-  label: {fontSize: 12, color: '#9ca3af', fontWeight: '500'},
-  labelOn: {color: '#111827', fontWeight: '600'},
-});
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    // Vertical padding so the chips' shadows are not clipped by the scroll view.
+    row: {flexDirection: 'row', gap: 8, paddingTop: 4, paddingBottom: 6, paddingRight: 8},
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      ...inked(theme, 3),
+      borderRadius: 17,
+      paddingVertical: 5,
+      paddingHorizontal: 11,
+    },
+    dot: {width: 11, height: 11, borderRadius: 6, borderWidth: 2.5},
+    label: {...ROUNDED, fontSize: 13, color: theme.muted, fontWeight: '700'},
+    labelOn: {color: theme.text, fontWeight: '800'},
+  });

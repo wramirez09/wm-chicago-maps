@@ -18,6 +18,7 @@ import {
 import {CHICAGO_BOUNDS} from '../config/map';
 import {getCurrentPosition, requestLocationPermission} from '../lib/device/location';
 import {isInsideBounds} from '../lib/geo';
+import {inked, ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
 
 type Props = {
   /** Hidden rather than unmounted, so the last answer is there on return. */
@@ -49,6 +50,8 @@ const DIRECTION_NAMES: Record<string, string> = {
  * way. An empty "where" means the closest stop to the user.
  */
 export function BusTimes({visible, onClose, onShowStop, onAnswer}: Props) {
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   const [route, setRoute] = useState('');
   const [place, setPlace] = useState('');
   const [direction, setDirection] = useState<BusDirection | undefined>();
@@ -130,7 +133,7 @@ export function BusTimes({visible, onClose, onShowStop, onAnswer}: Props) {
             reset();
           }}
           placeholder="Bus, e.g. 22"
-          placeholderTextColor="#6b7280"
+          placeholderTextColor={theme.muted}
           accessibilityLabel="Bus number"
           autoCapitalize="characters"
           autoCorrect={false}
@@ -145,7 +148,7 @@ export function BusTimes({visible, onClose, onShowStop, onAnswer}: Props) {
             reset();
           }}
           placeholder="Near me, or Clark & Belmont"
-          placeholderTextColor="#6b7280"
+          placeholderTextColor={theme.muted}
           accessibilityLabel="Stop or cross streets. Leave empty for the closest stop"
           autoCapitalize="words"
           autoCorrect={false}
@@ -187,7 +190,7 @@ export function BusTimes({visible, onClose, onShowStop, onAnswer}: Props) {
         accessibilityLabel="Get bus times"
         accessibilityState={{disabled: !ready || loading, busy: loading}}>
         {loading ? (
-          <ActivityIndicator size="small" color="#ffffff" />
+          <ActivityIndicator size="small" color={theme.onAction} />
         ) : (
           <Text style={styles.buttonText}>Get bus times</Text>
         )}
@@ -208,6 +211,7 @@ function Answer({
   route: string;
   onShowStop: Props['onShowStop'];
 }) {
+  const styles = useThemedStyles(createStyles);
   const minutes = answer.minutes ?? [];
   if (answer.kind !== 'ARRIVALS' || minutes.length === 0) {
     return (
@@ -259,59 +263,56 @@ async function nearMe(): Promise<{near: [number, number]}> {
   return {near: [longitude, latitude]};
 }
 
-const styles = StyleSheet.create({
-  panel: {
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    padding: 14,
-    gap: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    shadowOffset: {width: 0, height: 4},
-    elevation: 6,
-  },
-  header: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
-  title: {fontSize: 17, fontWeight: '600', color: '#111827'},
-  close: {fontSize: 18, color: '#6b7280', paddingHorizontal: 4},
-  fields: {flexDirection: 'row', gap: 8},
-  input: {
-    borderWidth: 1,
-    borderColor: '#d1d5db',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    fontSize: 15,
-    color: '#111827',
-  },
-  routeInput: {width: 112},
-  placeInput: {flex: 1},
-  directions: {flexDirection: 'row', gap: 6},
-  chip: {
-    flex: 1,
-    alignItems: 'center',
-    borderRadius: 14,
-    paddingVertical: 7,
-    backgroundColor: '#f3f4f6',
-  },
-  chipActive: {backgroundColor: '#0b7285'},
-  chipText: {fontSize: 13, fontWeight: '500', color: '#374151'},
-  chipTextActive: {color: '#ffffff'},
-  button: {
-    backgroundColor: '#2563eb',
-    borderRadius: 10,
-    paddingVertical: 11,
-    alignItems: 'center',
-  },
-  buttonDisabled: {opacity: 0.4},
-  buttonText: {color: '#ffffff', fontSize: 15, fontWeight: '600'},
-  answer: {gap: 3},
-  sentence: {fontSize: 15, lineHeight: 21, color: '#111827'},
-  detail: {fontSize: 14, color: '#6b7280'},
-  times: {flexDirection: 'row', alignItems: 'baseline', gap: 8, marginVertical: 2},
-  next: {fontSize: 26, fontWeight: '700', color: '#0b7285'},
-  later: {fontSize: 15, color: '#374151'},
-  delayed: {fontSize: 13, fontWeight: '600', color: '#b45309'},
-  link: {fontSize: 14, fontWeight: '600', color: '#2563eb', paddingVertical: 4},
-  error: {fontSize: 13, color: '#b91c1c'},
-});
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    panel: {
+      ...inked(theme),
+      borderRadius: 20,
+      padding: 14,
+      gap: 10,
+    },
+    header: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
+    title: {...ROUNDED, fontSize: 17, fontWeight: '800', color: theme.text},
+    close: {...ROUNDED, fontSize: 18, color: theme.muted, paddingHorizontal: 4},
+    fields: {flexDirection: 'row', gap: 8},
+    input: {
+      borderWidth: 2,
+      backgroundColor: theme.fill,
+      borderColor: theme.line,
+      borderRadius: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 10,
+      ...ROUNDED, fontSize: 15,
+      color: theme.text,
+    },
+    routeInput: {width: 112},
+    placeInput: {flex: 1},
+    directions: {flexDirection: 'row', gap: 6},
+    chip: {
+      flex: 1,
+      alignItems: 'center',
+      borderRadius: 14,
+      paddingVertical: 7,
+      backgroundColor: theme.fill,
+    },
+    chipActive: {backgroundColor: theme.action},
+    chipText: {...ROUNDED, fontSize: 13, fontWeight: '500', color: theme.textSoft},
+    chipTextActive: {color: theme.onAction},
+    button: {
+      backgroundColor: theme.action,
+      borderRadius: 10,
+      paddingVertical: 11,
+      alignItems: 'center',
+    },
+    buttonDisabled: {opacity: 0.4},
+    buttonText: {color: theme.onAction, ...ROUNDED, fontSize: 15, fontWeight: '600'},
+    answer: {gap: 3},
+    sentence: {...ROUNDED, fontSize: 15, lineHeight: 21, color: theme.text},
+    detail: {...ROUNDED, fontSize: 14, color: theme.muted},
+    times: {flexDirection: 'row', alignItems: 'baseline', gap: 8, marginVertical: 2},
+    next: {...ROUNDED, fontSize: 26, fontWeight: '700', color: theme.link},
+    later: {...ROUNDED, fontSize: 15, color: theme.textSoft},
+    delayed: {...ROUNDED, fontSize: 13, fontWeight: '600', color: theme.warning},
+    link: {...ROUNDED, fontSize: 14, fontWeight: '600', color: theme.link, paddingVertical: 4},
+    error: {...ROUNDED, fontSize: 13, color: theme.error},
+  });

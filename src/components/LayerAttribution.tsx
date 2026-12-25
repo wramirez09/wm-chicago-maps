@@ -8,6 +8,7 @@ import {
   LAYER_SOURCES,
   type LayerVisibility,
 } from '../config/layers';
+import {ROUNDED, type Theme, useThemedStyles} from '../config/theme';
 
 type Props = {visibility: LayerVisibility};
 
@@ -26,6 +27,7 @@ type Props = {visibility: LayerVisibility};
  * an attribution for data that is not being shown is noise.
  */
 export function LayerAttribution({visibility}: Props) {
+  const styles = useThemedStyles(createStyles);
   const index = useLayers();
   const [expanded, setExpanded] = useState(false);
 
@@ -100,16 +102,17 @@ function summarize(credits: {attribution: string}[]): string {
   return `Data: ${credits.length} sources — tap for credits`;
 }
 
-const styles = StyleSheet.create({
-  wrapper: {
-    alignSelf: 'flex-start',
-    maxWidth: '78%',
-    backgroundColor: 'rgba(255,255,255,0.88)',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  list: {gap: 4},
-  text: {fontSize: 10, lineHeight: 14, color: '#4b5563'},
-  label: {fontWeight: '700', color: '#374151'},
-});
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    wrapper: {
+      alignSelf: 'flex-start',
+      maxWidth: '78%',
+      backgroundColor: theme.surface,
+      borderRadius: 9,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+    },
+    list: {gap: 4},
+    text: {...ROUNDED, fontSize: 10, lineHeight: 14, color: theme.textSoft},
+    label: {fontWeight: '700', color: theme.textSoft},
+  });

@@ -1,10 +1,12 @@
 import {GeoJSONSource, Layer} from '@maplibre/maplibre-react-native';
 import React from 'react';
 
+import {LAYER_ACCENT} from '../../config/layers';
 import {FONT_REGULAR, LABEL_ANCHOR_LAYER_ID} from '../../config/map';
 import type {MetraLineCollection, MetraStationCollection} from '../../api/types';
 import {EMPTY_COLLECTION} from '../../lib/geo';
 import type {OverlayPressHandler} from './types';
+import {useTheme} from '../../config/theme';
 
 const LINE_SOURCE_ID = 'metra-lines';
 const STATION_SOURCE_ID = 'metra-stations';
@@ -26,6 +28,7 @@ type Props = {
  * stops they can show from the same zoom as the line itself.
  */
 export function MetraOverlay({visible, lines, stations, onPress}: Props) {
+  const theme = useTheme();
   if (!visible) {
     return null;
   }
@@ -43,7 +46,7 @@ export function MetraOverlay({visible, lines, stations, onPress}: Props) {
           beforeId={LABEL_ANCHOR_LAYER_ID}
           layout={{'line-cap': 'butt', 'line-join': 'round'}}
           paint={{
-            'line-color': '#ffffff',
+            'line-color': theme.halo,
             'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 10, 2.5, 16, 7],
           }}
         />
@@ -75,7 +78,7 @@ export function MetraOverlay({visible, lines, stations, onPress}: Props) {
           minzoom={11}
           paint={{
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 16, 6],
-            'circle-color': '#4c1d95',
+            'circle-color': LAYER_ACCENT.metra,
             'circle-stroke-width': 1.5,
             'circle-stroke-color': '#ffffff',
           }}
@@ -94,8 +97,8 @@ export function MetraOverlay({visible, lines, stations, onPress}: Props) {
             'text-anchor': 'top',
           }}
           paint={{
-            'text-color': '#4c1d95',
-            'text-halo-color': '#ffffff',
+            'text-color': theme.label,
+            'text-halo-color': theme.halo,
             'text-halo-width': 1.4,
           }}
         />

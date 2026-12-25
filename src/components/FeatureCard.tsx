@@ -3,6 +3,7 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 
 import type {Tracked} from '../lib/tracking';
 import {type LiveDetail, SelectionDetails} from './SelectionDetails';
+import {inked, ROUNDED, type Theme, useThemedStyles} from '../config/theme';
 
 /** Whatever the user last tapped on the map, flattened for display. */
 export type MapSelection = {
@@ -28,6 +29,7 @@ type Props = {
 };
 
 export function FeatureCard({selection, onDismiss, footer}: Props) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.card}>
       <View style={[styles.swatch, {backgroundColor: selection.accent}]} />
@@ -55,27 +57,23 @@ export function FeatureCard({selection, onDismiss, footer}: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    flexDirection: 'row',
-    // Top-aligned now that the card can grow; centred looked wrong once live
-    // details pushed it to several lines.
-    alignItems: 'flex-start',
-    gap: 12,
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    shadowOffset: {width: 0, height: 4},
-    elevation: 6,
-  },
-  swatch: {width: 6, alignSelf: 'stretch', borderRadius: 3},
-  text: {flex: 1},
-  name: {fontSize: 17, fontWeight: '600', color: '#111827'},
-  subtitle: {marginTop: 2, fontSize: 14, color: '#6b7280'},
-  detail: {marginTop: 4, fontSize: 13, color: '#374151'},
-  dismiss: {fontSize: 18, color: '#9ca3af', paddingHorizontal: 4},
-});
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    card: {
+      flexDirection: 'row',
+      // Top-aligned now that the card can grow; centred looked wrong once live
+      // details pushed it to several lines.
+      alignItems: 'flex-start',
+      gap: 12,
+      ...inked(theme),
+      borderRadius: 20,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+    },
+    swatch: {width: 6, alignSelf: 'stretch', borderRadius: 3},
+    text: {flex: 1},
+    name: {...ROUNDED, fontSize: 17, fontWeight: '800', color: theme.text},
+    subtitle: {marginTop: 2, ...ROUNDED, fontSize: 14, color: theme.muted},
+    detail: {marginTop: 4, ...ROUNDED, fontSize: 13, color: theme.textSoft},
+    dismiss: {...ROUNDED, fontSize: 18, color: theme.muted, paddingHorizontal: 4},
+  });

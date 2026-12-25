@@ -1,11 +1,11 @@
 import {GeoJSONSource, Layer} from '@maplibre/maplibre-react-native';
 import React from 'react';
 
-import {LAYER_ACCENT} from '../../config/layers';
 import {FONT_BOLD, LABEL_ANCHOR_LAYER_ID} from '../../config/map';
 import type {ExpresswayCollection} from '../../api/types';
 import {EMPTY_COLLECTION} from '../../lib/geo';
 import type {OverlayPressHandler} from './types';
+import {useTheme} from '../../config/theme';
 
 const SOURCE_ID = 'expressways';
 
@@ -25,6 +25,7 @@ type Props = {
  * (arterials < expressways < transit) no matter which request finishes first.
  */
 export function ExpresswayOverlay({visible, data, onPress}: Props) {
+  const theme = useTheme();
   if (!visible) {
     return null;
   }
@@ -40,7 +41,7 @@ export function ExpresswayOverlay({visible, data, onPress}: Props) {
         beforeId={LABEL_ANCHOR_LAYER_ID}
         layout={{'line-cap': 'round', 'line-join': 'round'}}
         paint={{
-          'line-color': '#0b1e4d',
+          'line-color': theme.ink,
           'line-width': [
             'interpolate',
             ['exponential', 1.5],
@@ -62,13 +63,7 @@ export function ExpresswayOverlay({visible, data, onPress}: Props) {
         beforeId={LABEL_ANCHOR_LAYER_ID}
         layout={{'line-cap': 'round', 'line-join': 'round'}}
         paint={{
-          'line-color': [
-            'match',
-            ['get', 'kind'],
-            'motorway',
-            LAYER_ACCENT.expressways,
-            '#60a5fa',
-          ],
+          'line-color': theme.expressway,
           'line-width': [
             'interpolate',
             ['exponential', 1.5],
@@ -80,6 +75,19 @@ export function ExpresswayOverlay({visible, data, onPress}: Props) {
             18,
             18,
           ],
+        }}
+      />
+      {/* A highlight down the middle, like light on a painted ribbon. */}
+      <Layer
+        id="expressways-shine"
+        type="line"
+        source={SOURCE_ID}
+        beforeId={LABEL_ANCHOR_LAYER_ID}
+        minzoom={10}
+        layout={{'line-cap': 'round', 'line-join': 'round'}}
+        paint={{
+          'line-color': theme.expresswayShine,
+          'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 10, 0.8, 14, 2, 18, 5],
         }}
       />
       {/* Route number riding along the line — the local name (Kennedy, Dan
@@ -101,8 +109,8 @@ export function ExpresswayOverlay({visible, data, onPress}: Props) {
           'text-pitch-alignment': 'viewport',
         }}
         paint={{
-          'text-color': '#ffffff',
-          'text-halo-color': '#0b1e4d',
+          'text-color': theme.label,
+          'text-halo-color': theme.halo,
           'text-halo-width': 1.8,
         }}
       />

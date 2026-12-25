@@ -4,10 +4,12 @@ import {StatusBar, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 
 import {MapScreen} from './src/components/MapScreen';
+import {useTheme} from './src/config/theme';
 import {createQueryClient, persistOptions} from './src/api/queryClient';
 import {initObservability} from './src/lib/observability';
 
 function App() {
+  const theme = useTheme();
   // One client for the app's lifetime. Created in state rather than at module
   // scope so a fast refresh does not swap it out and drop every cached query.
   const [queryClient] = useState(createQueryClient);
@@ -22,7 +24,7 @@ function App() {
     // cached overlays immediately — including when the API is unreachable.
     <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
       <SafeAreaProvider>
-        <StatusBar barStyle="dark-content" />
+        <StatusBar barStyle={theme.statusBar} />
         <View style={styles.root}>
           <MapScreen />
         </View>

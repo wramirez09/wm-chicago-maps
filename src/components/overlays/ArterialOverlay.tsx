@@ -1,11 +1,11 @@
 import {GeoJSONSource, Layer} from '@maplibre/maplibre-react-native';
 import React from 'react';
 
-import {LAYER_ACCENT} from '../../config/layers';
 import {FONT_REGULAR, LABEL_ANCHOR_LAYER_ID} from '../../config/map';
 import type {ArterialCollection} from '../../api/types';
 import {EMPTY_COLLECTION} from '../../lib/geo';
 import type {OverlayPressHandler} from './types';
+import {useTheme} from '../../config/theme';
 
 const SOURCE_ID = 'arterials';
 
@@ -18,6 +18,7 @@ type Props = {
 
 /** Mounts with an empty collection while loading; see ExpresswayOverlay. */
 export function ArterialOverlay({visible, data, onPress}: Props) {
+  const theme = useTheme();
   if (!visible) {
     return null;
   }
@@ -36,8 +37,8 @@ export function ArterialOverlay({visible, data, onPress}: Props) {
             'match',
             ['get', 'kind'],
             'primary',
-            LAYER_ACCENT.arterials,
-            '#d97706',
+            theme.street,
+            theme.streetMinor,
           ],
           'line-width': [
             'interpolate',
@@ -50,7 +51,7 @@ export function ArterialOverlay({visible, data, onPress}: Props) {
             18,
             10,
           ],
-          'line-opacity': 0.85,
+          'line-opacity': 0.95,
         }}
       />
       {/* Street names only once the grid is legible — below z13 the labels
@@ -69,8 +70,8 @@ export function ArterialOverlay({visible, data, onPress}: Props) {
           'symbol-spacing': 300,
         }}
         paint={{
-          'text-color': '#7c2d12',
-          'text-halo-color': '#ffffff',
+          'text-color': theme.label,
+          'text-halo-color': theme.halo,
           'text-halo-width': 1.5,
         }}
       />

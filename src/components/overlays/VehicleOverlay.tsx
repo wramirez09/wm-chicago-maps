@@ -7,6 +7,7 @@ import {LAYER_ACCENT} from '../../config/layers';
 import {FONT_BOLD} from '../../config/map';
 import {toPointCollection} from '../../lib/geo';
 import {glide} from '../../lib/tracking';
+import {useTheme} from '../../config/theme';
 
 /** Most of the time between two reports, so vehicles keep moving. */
 const GLIDE_MS = 25_000;
@@ -24,6 +25,7 @@ type Props = {
  * next. No `beforeId`: they are what was asked for, so they draw on top.
  */
 export function VehicleOverlay({mode, vehicles}: Props) {
+  const theme = useTheme();
   const shown = useGlide(vehicles);
   const collection = useMemo(
     () =>
@@ -58,7 +60,7 @@ export function VehicleOverlay({mode, vehicles}: Props) {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 9, 14, 15],
           'circle-color': ['get', 'color'],
           'circle-stroke-width': 2.5,
-          'circle-stroke-color': '#ffffff',
+          'circle-stroke-color': theme.ink,
         }}
       />
       <Layer
@@ -86,8 +88,8 @@ export function VehicleOverlay({mode, vehicles}: Props) {
           'text-anchor': 'top',
         }}
         paint={{
-          'text-color': '#111827',
-          'text-halo-color': '#ffffff',
+          'text-color': theme.label,
+          'text-halo-color': theme.halo,
           'text-halo-width': 1.8,
         }}
       />
