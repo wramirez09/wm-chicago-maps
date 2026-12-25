@@ -289,9 +289,11 @@ For a keyed provider, read the key from the environment (e.g. via
 
 ## Showing the user's location
 
-The recenter button (bottom right) asks for location permission on first tap,
-then follows the user; tapping again switches to compass heading. It refuses to
-follow a user outside Chicago, since native tracking ignores `maxBounds` and
+At launch the app asks for location permission, zooms to the user and follows
+them, unless they have already moved the map or started a search. Without
+permission or a fix it stays on the whole city. The recenter button (bottom
+right) does the same on tap; tapping again switches to compass heading. Neither
+follows a user outside Chicago, since native tracking ignores `maxBounds` and
 would drag the city map to wherever they are. Permissions are declared in
 `ios/WmChicagoMaps/Info.plist` (`NSLocationWhenInUseUsageDescription`) and
 `android/app/src/main/AndroidManifest.xml` (fine + coarse location).

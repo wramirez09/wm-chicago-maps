@@ -28,9 +28,8 @@ const LABELS: Record<RecenterMode, string> = {
 /**
  * Google Maps-style recenter button.
  *
- * Permission is requested on tap, not at launch: asking before the user has
- * shown any interest in their location is the most reliable way to get a
- * permanent "Don't Allow", after which iOS never shows the prompt again.
+ * MapScreen asks for permission at launch. This asks again on tap if the OS
+ * still allows it, and is where a refusal or a missing fix is explained.
  */
 export function LocateButton({mode, onLocated, onModeChange}: Props) {
   const [busy, setBusy] = useState(false);

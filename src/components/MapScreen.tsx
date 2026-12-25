@@ -163,6 +163,12 @@ export function MapScreen() {
   const followTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Where the current one-finger touch on the map began; null once handled.
   const touchStart = useRef<TouchPoint | null>(null);
+  // The launch zoom needs both a fix and a style; they arrive in either order.
+  const [launchFix, setLaunchFix] = useState<Coordinates | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  // Set once anything else has moved the map or is about to. A slow first fix
+  // must not pull the user away from what they are looking at.
+  const cameraClaimed = useRef(false);
   const [route, setRoute] = useState<RouteData | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
   const [routeError, setRouteError] = useState<string | null>(null);
@@ -262,6 +268,7 @@ export function MapScreen() {
    * user on the next location update.
    */
   const stopFollowing = useCallback(() => {
+    cameraClaimed.current = true;
     cancelPendingFollow();
     setRecenterMode('off');
   }, [cancelPendingFollow]);
@@ -278,6 +285,7 @@ export function MapScreen() {
    */
   const handleMapTouchStart = useCallback((event: GestureResponderEvent) => {
     const {pageX, pageY, touches} = event.nativeEvent;
+    cameraClaimed.current = true;
     touchStart.current = touches.length === 1 ? {x: pageX, y: pageY} : null;
   }, []);
 
@@ -420,6 +428,7 @@ export function MapScreen() {
   );
 
   const openBusTimes = useCallback(() => {
+    cameraClaimed.current = true;
     select(null);
     setBusTimesOpen(true);
   }, [select]);
@@ -481,6 +490,7 @@ export function MapScreen() {
   const handleLocated = useCallback(
     (coordinates: Coordinates) => {
       const duration = 600;
+      cameraClaimed.current = true;
       setUserLocation(coordinates);
       cancelPendingFollow();
 
@@ -507,6 +517,41 @@ export function MapScreen() {
     },
     [cancelPendingFollow, showOutsideChicago, viewport?.zoom],
   );
+
+  // At launch, find the user. Without permission or a fix the map simply stays
+  // on the whole city; the recenter button is where problems are explained.
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        if ((await requestLocationPermission()) !== 'granted') {
+          return;
+        }
+        const fix = await getCurrentPosition({timeoutMs: 12_000});
+        if (mounted) {
+          setLaunchFix(fix);
+        }
+      } catch {
+        // No fix in time.
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!launchFix || !mapReady) {
+      return;
+    }
+    setLaunchFix(null);
+    if (cameraClaimed.current) {
+      // Too late to move the map, but still worth showing where they are.
+      setUserLocation(current => current ?? launchFix);
+    } else {
+      handleLocated(launchFix);
+    }
+  }, [handleLocated, launchFix, mapReady]);
 
   const handleRecenterModeChange = useCallback((mode: RecenterMode) => {
     setRecenterMode(mode);
@@ -636,6 +681,7 @@ export function MapScreen() {
           style={styles.map}
           mapStyle={MAP_STYLE}
           onPress={handleMapPress}
+          onDidFinishLoadingStyle={() => setMapReady(true)}
           onRegionDidChange={handleRegionDidChange}
           compass
           // The search bar spans the full width, so the compass sits just below
