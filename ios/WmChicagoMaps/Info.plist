@@ -35,6 +35,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Shows where you are on the map, so nearby stops, businesses and events are easier to find. Your location is sent to our server when you ask for directions or nearby bus times.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Shows where you are on the map, so nearby stops, businesses and events are easier to find. Your location is sent to our server when you ask for directions or nearby bus times.</string>
 	<key>RCTNewArchEnabled</key>
