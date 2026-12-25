@@ -42,6 +42,25 @@ export type NextBusResult = z.infer<typeof NextBus>;
 export type BusStopPlace = NonNullable<NextBusResult['stop']>;
 export type BusDirection = 'north' | 'south' | 'east' | 'west';
 
+/** Route number to the directions it runs, from GET /v1/transit/bus-directions. */
+export const BusDirections = z.object({
+  /** "N", "S", "E", "W" or "LOOP", as in an answer. */
+  routes: z.record(z.string(), z.array(z.string())),
+});
+export type RouteDirections = z.infer<typeof BusDirections>['routes'];
+
+const DIRECTION_CODES: Record<BusDirection, string> = {north: 'N', south: 'S', east: 'E', west: 'W'};
+
+/** Whether a bus runs a direction. True when that isn't known, so nothing is ruled out by mistake. */
+export function runsDirection(
+  directions: RouteDirections | undefined,
+  route: string,
+  direction: BusDirection,
+): boolean {
+  const codes = directions?.[route.trim().toUpperCase()];
+  return !codes?.length || codes.includes(DIRECTION_CODES[direction]);
+}
+
 export type NextBusRequest = {
   route: string;
   direction?: BusDirection;

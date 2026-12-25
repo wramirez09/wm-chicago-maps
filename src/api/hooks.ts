@@ -30,7 +30,8 @@ import type {z} from 'zod';
 
 import {ApiError, apiFetch, apiRequest, type RawResponse} from './client';
 import {fetchGeocode, GEOCODE_MIN_LENGTH} from './geocode';
-import {PERSIST_MAX_AGE, STALE} from './queryClient';
+import {BusDirections} from './nextBus';
+import {LAYER_RETRY, PERSIST_MAX_AGE, STALE} from './queryClient';
 import {type VehicleMode, Vehicles} from './vehicles';
 import {cacheStorage} from './storage';
 
@@ -50,6 +51,7 @@ export const apiKeys = {
   divvy: () => ['divvy'] as const,
   arrivals: (stop: string, mode: ArrivalsMode) => ['arrivals', mode ?? 'rail', stop] as const,
   vehicles: (mode: VehicleMode, routes: readonly string[]) => ['vehicles', mode, routes] as const,
+  busDirections: () => ['bus-directions'] as const,
   events: (bbox: Bbox | null) => ['events', bbox] as const,
   geocode: (query: string) => ['geocode', query] as const,
 };
@@ -141,6 +143,9 @@ export function useLayer<K extends LayerKey>(key: K, options: Enabled = {}) {
     queryFn: ({signal}) => fetchLayer(key, queryClient, signal),
     staleTime: STALE.layers,
     gcTime: PERSIST_MAX_AGE,
+    // A layer whose data isn't built yet answers 503. Nothing else would ask
+    // again while the layer stays on.
+    refetchInterval: query => (query.state.status === 'error' ? LAYER_RETRY : false),
     enabled: options.enabled ?? true,
   });
 }
@@ -149,7 +154,7 @@ export function useLayers() {
   return useQuery({
     queryKey: apiKeys.layers(),
     queryFn: ({signal}) => apiRequest('/v1/layers', LayerIndex, {signal}),
-    staleTime: STALE.layers,
+    staleTime: STALE.layerIndex,
   });
 }
 
@@ -237,6 +242,17 @@ export function useArrivals(stop: string | null, mode: ArrivalsMode = 'rail', op
     staleTime: STALE.arrivals,
     refetchInterval: STALE.arrivals,
     enabled: (options.enabled ?? true) && Boolean(stop),
+  });
+}
+
+/** Which directions each bus route runs. Changes only with CTA's schedules. */
+export function useBusDirections(options: Enabled = {}) {
+  return useQuery({
+    queryKey: apiKeys.busDirections(),
+    queryFn: ({signal}) => apiRequest('/v1/transit/bus-directions', BusDirections, {signal}),
+    staleTime: STALE.busDirections,
+    gcTime: PERSIST_MAX_AGE,
+    enabled: options.enabled ?? true,
   });
 }
 

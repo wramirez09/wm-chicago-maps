@@ -1,3 +1,4 @@
+import {CTA_LINE_COLORS} from '@wm/shared';
 import type {LineLayerSpecification, StyleSpecification} from '@maplibre/maplibre-react-native';
 import {useMemo} from 'react';
 import {Platform, type TextStyle, useColorScheme, type ViewStyle} from 'react-native';
@@ -46,6 +47,8 @@ export type Theme = {
   /** How strongly 'L' lines glow. */
   glow: number;
   railColor: LineColor;
+  /** The same colours by line name, for dots in lists. */
+  lineColors: Record<string, string>;
 };
 
 /** The collection carries each line's official colour. */
@@ -76,7 +79,20 @@ const DAY = {
   streetMinor: '#ffeb99',
   glow: 0,
   railColor: OFFICIAL,
+  lineColors: CTA_LINE_COLORS,
 } satisfies Theme;
+
+/** Several official colours, brown and purple above all, vanish on navy. */
+const NIGHT_LINES: Record<string, string> = {
+  Red: '#ff4f7b',
+  Blue: '#35d0ff',
+  Brown: '#e0a878',
+  Green: '#3df0a0',
+  Orange: '#ff9a4c',
+  Pink: '#ff9fd6',
+  Purple: '#b48bff',
+  Yellow: '#ffee58',
+};
 
 const NIGHT = {
   name: 'night',
@@ -102,20 +118,8 @@ const NIGHT = {
   street: '#9a86ff',
   streetMinor: '#6d5fd0',
   glow: 0.35,
-  // Several official colours, brown and purple above all, vanish on navy.
-  railColor: [
-    'match',
-    ['get', 'line'],
-    'Red', '#ff4f7b',
-    'Blue', '#35d0ff',
-    'Brown', '#e0a878',
-    'Green', '#3df0a0',
-    'Orange', '#ff9a4c',
-    'Pink', '#ff9fd6',
-    'Purple', '#b48bff',
-    'Yellow', '#ffee58',
-    OFFICIAL,
-  ],
+  railColor: ['match', ['get', 'line'], ...Object.entries(NIGHT_LINES).flat(), OFFICIAL] as unknown as LineColor,
+  lineColors: NIGHT_LINES,
 } satisfies Theme;
 
 export const THEMES = {day: DAY, night: NIGHT};

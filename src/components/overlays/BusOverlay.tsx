@@ -41,6 +41,18 @@ export function BusOverlay({visible, routes, stops, onPress}: Props) {
         data={routes ?? EMPTY_COLLECTION}
         onPress={onPress}>
         <Layer
+          id="bus-routes-casing"
+          type="line"
+          source={ROUTE_SOURCE_ID}
+          beforeId={LABEL_ANCHOR_LAYER_ID}
+          minzoom={12}
+          layout={{'line-cap': 'round', 'line-join': 'round'}}
+          paint={{
+            'line-color': theme.casing,
+            'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 12, 2.6, 17, 8],
+          }}
+        />
+        <Layer
           id="bus-routes-line"
           type="line"
           source={ROUTE_SOURCE_ID}
@@ -48,11 +60,10 @@ export function BusOverlay({visible, routes, stops, onPress}: Props) {
           minzoom={12}
           layout={{'line-cap': 'round', 'line-join': 'round'}}
           paint={{
-            'line-color': ['get', 'color'],
-            // Thin and semi-transparent: with every route drawn, opaque lines
-            // at rail weight turn the street grid into a solid wash.
-            'line-opacity': 0.55,
-            'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 12, 0.8, 17, 3],
+            // Not the feature's own colour: CTA gives every bus route the same
+            // grey, which disappears on the orange streets the routes run along.
+            'line-color': LAYER_ACCENT.bus,
+            'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 12, 1.4, 17, 5],
           }}
         />
       </GeoJSONSource>
@@ -68,9 +79,9 @@ export function BusOverlay({visible, routes, stops, onPress}: Props) {
           beforeId={LABEL_ANCHOR_LAYER_ID}
           minzoom={15}
           paint={{
-            'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 2, 18, 5],
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 4, 18, 8],
             'circle-color': LAYER_ACCENT.bus,
-            'circle-stroke-width': 1,
+            'circle-stroke-width': 1.5,
             'circle-stroke-color': '#ffffff',
           }}
         />
@@ -85,7 +96,7 @@ export function BusOverlay({visible, routes, stops, onPress}: Props) {
             'text-field': ['get', 'routes'],
             'text-font': FONT_BOLD,
             'text-size': 9,
-            'text-offset': [0, 0.9],
+            'text-offset': [0, 1.1],
             'text-anchor': 'top',
           }}
           paint={{
@@ -104,7 +115,7 @@ export function BusOverlay({visible, routes, stops, onPress}: Props) {
             'text-field': ['get', 'name'],
             'text-font': FONT_REGULAR,
             'text-size': 9,
-            'text-offset': [0, 1.9],
+            'text-offset': [0, 2.1],
             'text-anchor': 'top',
           }}
           paint={{

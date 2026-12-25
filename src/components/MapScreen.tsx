@@ -17,18 +17,20 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {Independence, PlaceSummary} from '@wm/shared';
 
-import {BusTimes} from './BusTimes';
 import {DirectionsAction} from './DirectionsAction';
 import {FeatureCard, type MapSelection} from './FeatureCard';
 import {LayerAttribution} from './LayerAttribution';
 import {LayerToggle} from './LayerToggle';
 import {LocateButton} from './LocateButton';
 import {SEARCH_FIELD_HEIGHT, SearchBar} from './SearchBar';
+import {type TimesMode, TimesPanel} from './TimesPanel';
+import type {TrainAnswer} from './TrainTimes';
 import {ArterialOverlay} from './overlays/ArterialOverlay';
 import {BoundaryOverlay} from './overlays/BoundaryOverlay';
 import {BusOverlay} from './overlays/BusOverlay';
@@ -55,7 +57,7 @@ import {
   MIN_ZOOM,
 } from '../config/map';
 import type {GeocodeResult} from '../api/geocode';
-import {type Bbox, useAreas, useLayer, usePlaces, useVehicles} from '../api/hooks';
+import {type Bbox, useAreas, useBusDirections, useLayer, usePlaces, useVehicles} from '../api/hooks';
 import type {VehicleData} from '../api/vehicles';
 import type {BusStopPlace, NextBusResult} from '../api/nextBus';
 import {fetchRoute, type RouteData, type RouteMode} from '../api/route';
@@ -89,6 +91,8 @@ import {
   toTrackUserLocation,
   type TouchPoint,
 } from '../lib/recenter';
+import {type Bounds, boundsOf, fitCamera} from '../lib/fitCamera';
+import {type Station, toStations} from '../lib/stations';
 import {degreesPerPoint, mergeTracked, trackBuses, type Tracked, trackLegs, trackTrains, zoomToNearest} from '../lib/tracking';
 import type {SearchResult} from '../search/searchIndex';
 import {HIGHLIGHT, inked, ON_HIGHLIGHT, ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
@@ -146,14 +150,23 @@ export function MapScreen() {
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraRef>(null);
   const [selected, setSelected] = useState<MapSelection | null>(null);
-  const [busTimesOpen, setBusTimesOpen] = useState(false);
-  // The buses in the current bus times answer; shown while that panel is open.
-  const [answeredBuses, setAnsweredBuses] = useState<Tracked | null>(null);
+  const [timesOpen, setTimesOpen] = useState(false);
+  const [timesMode, setTimesMode] = useState<TimesMode>('bus');
+  // What each kind of times is showing. The map follows the one on screen.
+  const [answers, setAnswers] = useState<Record<TimesMode, TimesAnswer | null>>(NO_ANSWERS);
+  const answer = timesOpen ? answers[timesMode] : null;
+  const busDirections = useBusDirections({enabled: timesOpen});
   // The zoom the open card's feature was shown at.
   const openedZoom = useRef(CHICAGO_ZOOM);
-  const [answeredStop, setAnsweredStop] = useState<[number, number] | null>(null);
-  const [visibility, setVisibility] =
+  const [chosenLayers, setChosenLayers] =
     useState<LayerVisibility>(INITIAL_VISIBILITY);
+  // Buses drawn only because a stop was opened from bus times. They go when
+  // its card does, unless the user has the layer on anyway.
+  const [busesForStop, setBusesForStop] = useState(false);
+  const visibility = useMemo(
+    () => (busesForStop ? {...chosenLayers, bus: true} : chosenLayers),
+    [busesForStop, chosenLayers],
+  );
   const [viewport, setViewport] = useState<Viewport | null>(null);
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
   const [recenterMode, setRecenterMode] = useState<RecenterMode>('off');
@@ -161,6 +174,8 @@ export function MapScreen() {
   // Measured rather than assumed, so the compass stays clear of the chips at
   // any system text size.
   const [chipRowHeight, setChipRowHeight] = useState(0);
+  const cardHeight = useRef(0);
+  const screen = useWindowDimensions();
   const outsideChicagoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Follow starts once the ease to the user lands; see handleLocated.
   const followTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -187,6 +202,7 @@ export function MapScreen() {
   const arterials = useLayer('arterials');
   const transitLines = useLayer('transit-lines');
   const transitStations = useLayer('transit-stations');
+  const stations = useMemo(() => toStations(transitStations.data), [transitStations.data]);
   // Buses and Metra are fetched only while their layer is on: together they
   // are bigger than everything else on the map put together.
   const busRoutes = useLayer('bus-routes', {enabled: visibility.bus});
@@ -226,9 +242,9 @@ export function MapScreen() {
       mergeTracked(
         route ? trackLegs(route.legs) : null,
         selected?.tracked,
-        busTimesOpen ? answeredBuses : null,
+        answer?.tracked,
       ),
-    [answeredBuses, busTimesOpen, route, selected?.tracked],
+    [answer?.tracked, route, selected?.tracked],
   );
   const buses = useVehicles('bus', tracked.bus);
   const trains = useVehicles('rail', tracked.rail);
@@ -351,14 +367,18 @@ export function MapScreen() {
   }, []);
 
   const toggleLayer = useCallback((key: LayerKey) => {
-    setVisibility(current => ({...current, [key]: !current[key]}));
+    // From what is on screen: buses shown for a stop turn off, not on.
+    setChosenLayers(current => ({...current, [key]: !visibility[key]}));
+    setBusesForStop(false);
     // The card may be describing a feature on the layer being hidden.
     setSelected(null);
     clearRoute();
-  }, [clearRoute]);
+  }, [clearRoute, visibility]);
 
-  const select = useCallback((selection: MapSelection | null) => {
+  const select = useCallback((selection: MapSelection | null, layer?: LayerKey) => {
     setSelected(selection);
+    // Going from one bus stop to the next keeps the buses.
+    setBusesForStop(current => current && layer === 'bus');
     // A route belongs to the selection it was asked for.
     clearRoute();
   }, [clearRoute]);
@@ -384,11 +404,14 @@ export function MapScreen() {
         const center = centerOf(feature.geometry);
 
         stopFollowing();
-        select({
-          ...describe(feature.properties as T, center),
-          accent: LAYER_ACCENT[layer],
-          coordinates: center ?? undefined,
-        });
+        select(
+          {
+            ...describe(feature.properties as T, center),
+            accent: LAYER_ACCENT[layer],
+            coordinates: center ?? undefined,
+          },
+          layer,
+        );
 
         if (center) {
           openedZoom.current = FOCUS_ZOOM[layer];
@@ -402,11 +425,31 @@ export function MapScreen() {
     [select, stopFollowing],
   );
 
+  /** Shows all of an area between the search bar and a card this tall. */
+  const showAll = useCallback(
+    (bounds: Bounds, card: number) => {
+      const camera = fitCamera(
+        bounds,
+        screen,
+        {
+          top: insets.top + EDGE + SEARCH_FIELD_HEIGHT + chipRowHeight + HINT_ROOM,
+          bottom: card + 24,
+          left: 32,
+          right: 32,
+        },
+        {min: MIN_ZOOM, max: 16},
+      );
+      openedZoom.current = camera.zoom;
+      cameraRef.current?.easeTo({...camera, bearing: 0, duration: 700});
+    },
+    [chipRowHeight, insets.top, screen],
+  );
+
   const handleSearchSelect = useCallback(
     (result: SearchResult) => {
       // Searching for something on a hidden layer should show it, not fly to
       // blank map.
-      setVisibility(current =>
+      setChosenLayers(current =>
         current[result.layer] ? current : {...current, [result.layer]: true},
       );
 
@@ -420,6 +463,10 @@ export function MapScreen() {
         tracked: result.tracked,
       });
 
+      if (result.bounds) {
+        showAll(result.bounds, insets.bottom + SHORT_CARD);
+        return;
+      }
       openedZoom.current = result.zoom;
       cameraRef.current?.easeTo({
         center: result.center,
@@ -427,21 +474,24 @@ export function MapScreen() {
         duration: 600,
       });
     },
-    [select, stopFollowing],
+    [insets.bottom, select, showAll, stopFollowing],
   );
 
-  const openBusTimes = useCallback(() => {
+  const openTimes = useCallback(() => {
     cameraClaimed.current = true;
     select(null);
-    setBusTimesOpen(true);
+    setTimesOpen(true);
   }, [select]);
 
   const handleBusAnswer = useCallback(
     (result: NextBusResult | null) => {
       const {kind, routeId} = result?.answer ?? {};
       const known = kind === 'ARRIVALS' || kind === 'NO_ARRIVALS';
-      setAnsweredBuses(known && routeId ? trackBuses(routeId) : null);
-      setAnsweredStop(result?.stop?.coordinates ?? null);
+      const bus = {
+        tracked: known && routeId ? trackBuses(routeId) : null,
+        stop: result?.stop?.coordinates ?? null,
+      };
+      setAnswers(current => ({...current, bus}));
       if (result?.stop) {
         stopFollowing();
         cameraRef.current?.easeTo({...belowPanel(result.stop.coordinates, 13), duration: 600});
@@ -450,11 +500,55 @@ export function MapScreen() {
     [stopFollowing],
   );
 
+  const handleTrainAnswer = useCallback(
+    (result: TrainAnswer | null) => {
+      const train = result && {
+        tracked: trackTrains(result.lines.join(',')),
+        stop: result.station.coordinates,
+      };
+      setAnswers(current => ({...current, train}));
+    },
+    [],
+  );
+
+  // Moves to a station once, not again each time one of its lines is picked.
+  const trainStop = answers.train?.stop;
+  useEffect(() => {
+    if (trainStop) {
+      stopFollowing();
+      cameraRef.current?.easeTo({...belowPanel(trainStop, 13), duration: 600});
+    }
+  }, [stopFollowing, trainStop]);
+
+  /** From a train answer to the station's card, as tapping it would open. */
+  const handleShowStation = useCallback(
+    (station: Station) => {
+      setTimesOpen(false);
+      setChosenLayers(current => (current.transit ? current : {...current, transit: true}));
+      stopFollowing();
+      const lines = station.lines.join(', ');
+      select({
+        title: station.name,
+        subtitle: lines ? `CTA · ${lines}` : 'CTA station',
+        accent: LAYER_ACCENT.transit,
+        coordinates: station.coordinates,
+        live: {kind: 'arrivals', stop: station.id, mode: 'rail'},
+        tracked: trackTrains(lines),
+      });
+      openedZoom.current = FOCUS_ZOOM.transit;
+      cameraRef.current?.easeTo({
+        center: station.coordinates,
+        zoom: FOCUS_ZOOM.transit,
+        duration: 600,
+      });
+    },
+    [select, stopFollowing],
+  );
+
   /** From a bus answer to the stop itself: every bus there, and how to reach it. */
   const handleShowBusStop = useCallback(
     (stop: BusStopPlace, busRoute: string) => {
-      setBusTimesOpen(false);
-      setVisibility(current => (current.bus ? current : {...current, bus: true}));
+      setTimesOpen(false);
       stopFollowing();
       select({
         title: stop.name,
@@ -464,6 +558,7 @@ export function MapScreen() {
         live: {kind: 'arrivals', stop: stop.id, mode: 'bus'},
         tracked: trackBuses(busRoute),
       });
+      setBusesForStop(true);
       openedZoom.current = FOCUS_ZOOM.bus;
       cameraRef.current?.easeTo({center: stop.coordinates, zoom: FOCUS_ZOOM.bus, duration: 600});
     },
@@ -628,8 +723,21 @@ export function MapScreen() {
     }
   }, [selected?.coordinates]);
 
+  // A new route: show all of it, once the card has grown to hold its summary.
+  // `showAll` is read through a ref so that only a new route moves the map.
+  const showAllRef = useRef(showAll);
+  showAllRef.current = showAll;
+  useEffect(() => {
+    const bounds = route && boundsOf(route.geometry.coordinates);
+    if (!bounds) {
+      return;
+    }
+    const timer = setTimeout(() => showAllRef.current(bounds, cardHeight.current), 150);
+    return () => clearTimeout(timer);
+  }, [route]);
+
   // The stop or station whose vehicles are showing, if one is.
-  const panelStop = busTimesOpen ? answeredStop : null;
+  const panelStop = answer?.stop ?? null;
   const cardStop = selected?.live?.kind === 'arrivals' ? selected.coordinates : undefined;
   const watchedStop = panelStop ?? cardStop;
   // Which view was last framed: a stop's card opens closer than its answer did.
@@ -644,7 +752,8 @@ export function MapScreen() {
     }
     const vehicles = [...(buses.data?.vehicles ?? []), ...(trains.data?.vehicles ?? [])];
     const view = `${panelStop ? 'panel' : 'card'}:${watchedStop.join(',')}`;
-    if (framed.current === view || vehicles.length === 0) {
+    // A route has the camera while it shows.
+    if (route || framed.current === view || vehicles.length === 0) {
       return;
     }
     framed.current = view;
@@ -656,7 +765,7 @@ export function MapScreen() {
         duration: 800,
       });
     }
-  }, [buses.data, panelStop, trains.data, watchedStop]);
+  }, [buses.data, panelStop, route, trains.data, watchedStop]);
 
   const handleMapPress = useCallback(() => select(null), [select]);
 
@@ -859,13 +968,19 @@ export function MapScreen() {
         style={[styles.topWrapper, {top: insets.top + EDGE}]}
         pointerEvents="box-none">
         {/* Takes the search bar's place: at the top, the keyboard never covers it. */}
-        <BusTimes
-          visible={busTimesOpen}
-          onClose={() => setBusTimesOpen(false)}
+        <TimesPanel
+          visible={timesOpen}
+          mode={timesMode}
+          onModeChange={setTimesMode}
+          onClose={() => setTimesOpen(false)}
+          busDirections={busDirections.data?.routes}
+          stations={stations}
           onShowStop={handleShowBusStop}
-          onAnswer={handleBusAnswer}
+          onBusAnswer={handleBusAnswer}
+          onShowStation={handleShowStation}
+          onTrainAnswer={handleTrainAnswer}
         />
-        {busTimesOpen ? null : (
+        {timesOpen ? null : (
           <>
             <SearchBar onSelect={handleSearchSelect} onSelectAddress={handleSelectAddress} />
             <View onLayout={handleChipRowLayout}>
@@ -897,14 +1012,14 @@ export function MapScreen() {
         <View
           style={[styles.locateWrapper, {bottom: insets.bottom + 56}]}
           pointerEvents="box-none">
-          {busTimesOpen ? null : (
+          {timesOpen ? null : (
             <Pressable
-              onPress={openBusTimes}
+              onPress={openTimes}
               style={styles.busButton}
               accessibilityRole="button"
-              accessibilityLabel="Bus times">
+              accessibilityLabel="Bus and train times">
               <Image source={MAP_IMAGES['vehicle-bus']} style={styles.busButtonIcon} />
-              <Text style={styles.busButtonText}>Bus times</Text>
+              <Text style={styles.busButtonText}>Bus & train times</Text>
             </Pressable>
           )}
           <LocateButton
@@ -918,6 +1033,9 @@ export function MapScreen() {
       {selected ? (
         <View
           style={[styles.cardWrapper, {paddingBottom: insets.bottom + 16}]}
+          onLayout={event => {
+            cardHeight.current = event.nativeEvent.layout.height;
+          }}
           pointerEvents="box-none">
           <FeatureCard
             selection={selected}
@@ -941,7 +1059,17 @@ export function MapScreen() {
   );
 }
 
-/** A camera that puts a stop below the bus times panel, not underneath it. */
+/** The live vehicles line under the chips, and the gaps around it. */
+const HINT_ROOM = 56;
+/** A card with only a title and the directions buttons, and its margin. */
+const SHORT_CARD = 130;
+
+/** The vehicles and place a times answer is about. */
+type TimesAnswer = {tracked: Tracked | null; stop: [number, number] | null};
+
+const NO_ANSWERS: Record<TimesMode, TimesAnswer | null> = {bus: null, train: null};
+
+/** A camera that puts a stop below the times panel, not underneath it. */
 function belowPanel([lng, lat]: readonly [number, number], zoom: number) {
   const up = 150 * degreesPerPoint(zoom) * Math.cos((lat * Math.PI) / 180);
   return {center: [lng, lat + up] as [number, number], zoom};

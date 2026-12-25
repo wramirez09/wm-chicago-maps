@@ -1,6 +1,7 @@
 import {
   FOCUS_ZOOM,
   LAYER_ACCENT,
+  LAYER_CHIPS,
   LAYER_LABEL,
   LAYER_ORDER,
   LIVE_LAYERS,
@@ -36,6 +37,17 @@ describe('layer config', () => {
       expect(zoom).toBeGreaterThanOrEqual(0);
       expect(zoom).toBeLessThanOrEqual(22);
     }
+  });
+
+  it('offers no chip for a layer the backend does not serve', () => {
+    expect(LAYER_CHIPS).toEqual([
+      'expressways',
+      'arterials',
+      'transit',
+      'bus',
+      'metra',
+      'landmarks',
+    ]);
   });
 
   it('marks the API-backed layers as live, all of them known', () => {

@@ -76,7 +76,7 @@ describe('location at launch', () => {
     await launch();
     await styleLoads();
     const button = tree.root.findAll(
-      node => node.props.accessibilityLabel === 'Bus times' && node.props.onPress,
+      node => node.props.accessibilityLabel === 'Bus and train times' && node.props.onPress,
     )[0]!;
     await act(async () => button.props.onPress());
     await fixArrives(-87.65, 41.94);
