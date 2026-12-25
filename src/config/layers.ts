@@ -79,7 +79,7 @@ export const LAYER_LABEL: Record<LayerKey, string> = {
   neighborhoods: 'Neighborhoods',
 };
 
-/** Draw order, and the order the toggle chips appear in. */
+/** Draw order. */
 export const LAYER_ORDER: LayerKey[] = [
   'expressways',
   'arterials',
@@ -91,6 +91,15 @@ export const LAYER_ORDER: LayerKey[] = [
   'events',
   'neighborhoods',
 ];
+
+/**
+ * Layers whose endpoint the backend doesn't serve yet. A chip for one would
+ * turn on and draw nothing. Remove a layer from here once its data is live.
+ */
+const NOT_SERVED: ReadonlySet<LayerKey> = new Set(['divvy', 'events', 'neighborhoods']);
+
+/** The toggle chips, in order. */
+export const LAYER_CHIPS: LayerKey[] = LAYER_ORDER.filter(key => !NOT_SERVED.has(key));
 
 /** Zoom the camera eases to when a feature on this layer is tapped. */
 export const FOCUS_ZOOM: Record<LayerKey, number> = {

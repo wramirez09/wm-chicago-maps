@@ -241,7 +241,7 @@ first row, and they start working when the endpoint exists.
 
 | Feature | Needs |
 | --- | --- |
-| Bus routes, Metra layers, Divvy, areas, events | Their endpoints on the AWS backend, which answer `404` until then |
+| Divvy, areas, events | Their endpoints on the AWS backend, which answer `404` until then. Their chips are hidden by `NOT_SERVED` in `src/config/layers.ts` |
 | Sign-in, vouching, submissions | `/v1/auth/*` and `/v1/me` on the AWS backend |
 | Metra arrivals | Metra support in the backend (`/v1/transit/arrivals?mode=metra` answers `400`, "not implemented yet") |
 | Weather chip | A weather endpoint |

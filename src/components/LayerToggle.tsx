@@ -3,8 +3,8 @@ import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 
 import {
   LAYER_ACCENT,
+  LAYER_CHIPS,
   LAYER_LABEL,
-  LAYER_ORDER,
   type LayerKey,
   type LayerVisibility,
 } from '../config/layers';
@@ -23,7 +23,7 @@ export function LayerToggle({visibility, onToggle}: Props) {
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.row}
       keyboardShouldPersistTaps="handled">
-      {LAYER_ORDER.map(key => {
+      {LAYER_CHIPS.map(key => {
         const on = visibility[key];
         // Built out here rather than inline: the swatch colour is data, and the
         // no-inline-styles lint rule can't tell those apart.

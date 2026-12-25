@@ -155,8 +155,15 @@ export function MapScreen() {
   const busDirections = useBusDirections({enabled: timesOpen});
   // The zoom the open card's feature was shown at.
   const openedZoom = useRef(CHICAGO_ZOOM);
-  const [visibility, setVisibility] =
+  const [chosenLayers, setChosenLayers] =
     useState<LayerVisibility>(INITIAL_VISIBILITY);
+  // Buses drawn only because a stop was opened from bus times. They go when
+  // its card does, unless the user has the layer on anyway.
+  const [busesForStop, setBusesForStop] = useState(false);
+  const visibility = useMemo(
+    () => (busesForStop ? {...chosenLayers, bus: true} : chosenLayers),
+    [busesForStop, chosenLayers],
+  );
   const [viewport, setViewport] = useState<Viewport | null>(null);
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
   const [recenterMode, setRecenterMode] = useState<RecenterMode>('off');
@@ -357,14 +364,18 @@ export function MapScreen() {
   }, []);
 
   const toggleLayer = useCallback((key: LayerKey) => {
-    setVisibility(current => ({...current, [key]: !current[key]}));
+    // From what is on screen: buses shown for a stop turn off, not on.
+    setChosenLayers(current => ({...current, [key]: !visibility[key]}));
+    setBusesForStop(false);
     // The card may be describing a feature on the layer being hidden.
     setSelected(null);
     clearRoute();
-  }, [clearRoute]);
+  }, [clearRoute, visibility]);
 
-  const select = useCallback((selection: MapSelection | null) => {
+  const select = useCallback((selection: MapSelection | null, layer?: LayerKey) => {
     setSelected(selection);
+    // Going from one bus stop to the next keeps the buses.
+    setBusesForStop(current => current && layer === 'bus');
     // A route belongs to the selection it was asked for.
     clearRoute();
   }, [clearRoute]);
@@ -390,11 +401,14 @@ export function MapScreen() {
         const center = centerOf(feature.geometry);
 
         stopFollowing();
-        select({
-          ...describe(feature.properties as T, center),
-          accent: LAYER_ACCENT[layer],
-          coordinates: center ?? undefined,
-        });
+        select(
+          {
+            ...describe(feature.properties as T, center),
+            accent: LAYER_ACCENT[layer],
+            coordinates: center ?? undefined,
+          },
+          layer,
+        );
 
         if (center) {
           openedZoom.current = FOCUS_ZOOM[layer];
@@ -432,7 +446,7 @@ export function MapScreen() {
     (result: SearchResult) => {
       // Searching for something on a hidden layer should show it, not fly to
       // blank map.
-      setVisibility(current =>
+      setChosenLayers(current =>
         current[result.layer] ? current : {...current, [result.layer]: true},
       );
 
@@ -507,7 +521,7 @@ export function MapScreen() {
   const handleShowStation = useCallback(
     (station: Station) => {
       setTimesOpen(false);
-      setVisibility(current => (current.transit ? current : {...current, transit: true}));
+      setChosenLayers(current => (current.transit ? current : {...current, transit: true}));
       stopFollowing();
       const lines = station.lines.join(', ');
       select({
@@ -532,7 +546,6 @@ export function MapScreen() {
   const handleShowBusStop = useCallback(
     (stop: BusStopPlace, busRoute: string) => {
       setTimesOpen(false);
-      setVisibility(current => (current.bus ? current : {...current, bus: true}));
       stopFollowing();
       select({
         title: stop.name,
@@ -542,6 +555,7 @@ export function MapScreen() {
         live: {kind: 'arrivals', stop: stop.id, mode: 'bus'},
         tracked: trackBuses(busRoute),
       });
+      setBusesForStop(true);
       openedZoom.current = FOCUS_ZOOM.bus;
       cameraRef.current?.easeTo({center: stop.coordinates, zoom: FOCUS_ZOOM.bus, duration: 600});
     },
