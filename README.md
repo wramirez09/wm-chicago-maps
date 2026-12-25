@@ -92,6 +92,7 @@ Note: this project uses **npm** (`package-lock.json`), not yarn or pnpm.
 | `src/api/auth.ts`, `src/api/tokens.ts` | Session: native sign-in, refresh, sign-out; tokens in MMKV (no UI yet) |
 | `src/api/route.ts` | Walking, transit and driving directions from `/v1/route`, including the ride details the vendored contract does not list |
 | `src/api/nextBus.ts` | "When's the next 22 at Clark and Belmont?" from `/v1/transit/next-bus`, the Alexa skill's question |
+| `src/lib/stations.ts` | Train times: finds a station by name or position in the map's own layer, and groups `/v1/transit/arrivals` by line and destination |
 | `src/api/vehicles.ts`, `src/lib/tracking.ts` | Live buses and trains on the map, for whatever stop, line or trip is open (`/v1/transit/vehicles`) |
 | `src/api/schema/` | **Vendored** `@wm/shared` — the backend's zod contract; do not edit |
 | `src/api/types.ts` | TypeScript types inferred from the contract |

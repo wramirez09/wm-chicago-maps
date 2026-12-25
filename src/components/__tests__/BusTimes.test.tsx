@@ -26,7 +26,7 @@ async function setup(responses: ScriptedResponse[]) {
   const onAnswer = jest.fn();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await act(() => {
-    renderer = ReactTestRenderer.create(<BusTimes visible onClose={jest.fn()} onShowStop={onShowStop} onAnswer={onAnswer} />);
+    renderer = ReactTestRenderer.create(<BusTimes visible directions={{'12': ['E', 'W'], '22': ['N', 'S'], '44': ['N', 'S'], '9': ['N', 'S'], '79': ['E', 'W']}} onShowStop={onShowStop} onAnswer={onAnswer} />);
   });
   const type = (index: number, text: string) =>
     act(() => renderer.root.findAllByType(TextInput)[index].props.onChangeText(text));
@@ -81,6 +81,31 @@ describe('BusTimes', () => {
     restore();
   });
 
+  it('offers only the directions the bus runs', async () => {
+    const {type, press, texts, query, restore} = await setup([{body: ARRIVALS}]);
+    const offered = () => texts().filter(t => ['Any', 'North', 'South', 'East', 'West'].includes(t));
+    expect(offered()).toEqual(['Any', 'North', 'South', 'East', 'West']);
+    await type(0, '44');
+    expect(offered()).toEqual(['Any', 'North', 'South']);
+    await press('Northbound');
+
+    // North was for the 44. The 79 doesn't run it, so it isn't sent.
+    await type(0, ' 79 ');
+    expect(offered()).toEqual(['Any', 'East', 'West']);
+    await type(1, 'Halsted');
+    await press('Get bus times');
+    expect(query(0)).toEqual({route: '79', stop: 'Halsted'});
+
+    // A bus we know nothing about keeps every option.
+    await type(0, 'X9');
+    expect(offered()).toEqual(['Any', 'North', 'South', 'East', 'West']);
+
+    // Nor does North come back once a bus could run it again.
+    await press('Get bus times');
+    expect(query(1)).toEqual({route: 'X9', stop: 'Halsted'});
+    restore();
+  });
+
   it("shows the backend's sentence when it can't pick a stop", async () => {
     const speech = "I couldn't find Clark and Mars on the 22.";
     const {type, press, texts, restore} = await setup([
@@ -92,6 +117,17 @@ describe('BusTimes', () => {
 
     expect(texts()).toContain(speech);
     expect(texts()).not.toContain('Show stop and directions');
+    restore();
+  });
+
+  it('says when there is no such bus, instead of blaming the stop', async () => {
+    const {type, press, texts, restore} = await setup([
+      {body: {speech: "I couldn't find a 999 stop there.", answer: {kind: 'STOP_NOT_FOUND', routeId: '999'}}},
+    ]);
+    await type(0, '999');
+    await type(1, 'Clark & Belmont');
+    await press('Get bus times');
+    expect(texts()).toContain("There's no CTA bus 999. Check the number.");
     restore();
   });
 

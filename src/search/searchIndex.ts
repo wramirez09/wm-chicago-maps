@@ -19,6 +19,7 @@ import type {
 import type {LiveDetail} from '../components/SelectionDetails';
 import {LAYER_ACCENT, type LayerKey} from '../config/layers';
 import {MAX_ZOOM, MIN_ZOOM} from '../config/map';
+import {type Bounds, boundsOf} from '../lib/fitCamera';
 import {type Tracked, trackTrains} from '../lib/tracking';
 import {buildStreet, findCrossings, type Street} from './intersections';
 
@@ -50,6 +51,8 @@ export type SearchResult = {
   center: [number, number];
   /** Zoom that frames the whole feature — a street needs more room than a stop. */
   zoom: number;
+  /** All of it, for a feature too long to be one point. */
+  bounds?: Bounds;
   /** What the card should load, so a result opens the same card a tap does. */
   live?: LiveDetail;
   /** Trains to show moving on the map while the result is open. */
@@ -259,6 +262,7 @@ function buildEntries(sources: SearchSources): Entry[] {
         kind: 'transit-line',
         layer: 'transit',
         center: group.center,
+        bounds: group.bounds,
         zoom: group.zoom,
       }),
     );
@@ -270,23 +274,21 @@ function buildEntries(sources: SearchSources): Entry[] {
     sources.expressways?.features ?? [],
     f => f.properties.localName || f.properties.name || f.properties.ref,
   )) {
-    const refs = new Set(
-      group.features.map(f => f.properties.ref).filter(Boolean),
-    );
     built.push(
       makeEntry({
         id: `expressway:${group.key}`,
         title: group.key,
-        subtitle: ['Expressway', [...refs][0]].filter(Boolean).join(' · '),
+        subtitle: ['Expressway', mainRef(group.features.map(f => f.properties.ref))].filter(Boolean).join(' · '),
         kind: 'expressway',
         layer: 'expressways',
         center: group.center,
+        bounds: group.bounds,
         zoom: group.zoom,
       }),
     );
   }
 
-  for (const group of groupLines(sources.arterials?.features ?? [], f => f.properties.name)) {
+  for (const group of groupLines(wholeStreets(sources.arterials?.features ?? []), f => f.properties.name)) {
     built.push(
       makeEntry({
         id: `street:${group.key}`,
@@ -298,12 +300,61 @@ function buildEntries(sources: SearchSources): Entry[] {
         kind: 'street',
         layer: 'arterials',
         center: group.center,
+        bounds: group.bounds,
         zoom: group.zoom,
       }),
     );
   }
 
   return built;
+}
+
+/**
+ * The number most of an expressway carries, as people write it: the Kennedy is
+ * "I-90/94", though its last stretch to O'Hare is I-190.
+ */
+function mainRef(refs: readonly (string | null | undefined)[]): string | undefined {
+  const counts = new Map<string, number>();
+  for (const ref of refs) {
+    if (ref) {
+      counts.set(ref, (counts.get(ref) ?? 0) + 1);
+    }
+  }
+  const [main] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? [];
+  return main
+    ?.split(';')
+    .map(ref => ref.trim().replace(/^([A-Z]+) (?=\d)/, '$1-'))
+    .join('/')
+    .replace(/\/I-/g, '/');
+}
+
+const SIDE = /^(North|South|East|West) (?=\S+ \S)/;
+
+/**
+ * Adds each street's sides to its plain name, so "Western Avenue" is all of it.
+ * Only the stretch outside the city's grid has the plain name in the data: on
+ * its own that would send someone looking for Western Avenue to Blue Island.
+ * The sides stay as results of their own. A street with one side only keeps
+ * just its full name; its "North" may be part of it, as in North Shore Avenue.
+ */
+function wholeStreets<P extends {name: string}>(features: LineFeature<P>[]): LineFeature<P>[] {
+  const names = new Set(features.map(f => f.properties.name.trim()));
+  const extra: LineFeature<P>[] = [];
+  for (const feature of features) {
+    const name = feature.properties.name.trim();
+    const plain = name.replace(SIDE, '');
+    if (plain === name) {
+      continue;
+    }
+    const whole =
+      names.has(plain) ||
+      (names.has(`North ${plain}`) && names.has(`South ${plain}`)) ||
+      (names.has(`East ${plain}`) && names.has(`West ${plain}`));
+    if (whole) {
+      extra.push({...feature, properties: {...feature.properties, name: plain}});
+    }
+  }
+  return [...features, ...extra];
 }
 
 function makeEntry(result: Omit<SearchResult, 'accent'>): Entry {
@@ -321,6 +372,7 @@ type LineGroup<P> = {
   key: string;
   features: LineFeature<P>[];
   center: [number, number];
+  bounds: Bounds;
   zoom: number;
 };
 
@@ -353,19 +405,11 @@ function groupLines<P>(
   const groups: LineGroup<P>[] = [];
 
   for (const [key, bucket] of byKey) {
-    let west = Infinity;
-    let south = Infinity;
-    let east = -Infinity;
-    let north = -Infinity;
-
-    for (const feature of bucket) {
-      for (const [lng, lat] of feature.geometry.coordinates) {
-        west = Math.min(west, lng);
-        east = Math.max(east, lng);
-        south = Math.min(south, lat);
-        north = Math.max(north, lat);
-      }
+    const bounds = boundsOf(bucket.flatMap(feature => feature.geometry.coordinates));
+    if (!bounds) {
+      continue;
     }
+    const [west, south, east, north] = bounds;
 
     const midLng = (west + east) / 2;
     const midLat = (south + north) / 2;
@@ -387,6 +431,7 @@ function groupLines<P>(
       key,
       features: bucket,
       center,
+      bounds,
       zoom: zoomForSpan(Math.max(east - west, north - south)),
     });
   }

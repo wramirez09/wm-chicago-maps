@@ -108,6 +108,50 @@ describe('searchLocations', () => {
     expect(kennedy[0].title).toBe('Kennedy');
   });
 
+  it('labels an expressway with the number most of it carries', () => {
+    const ref = (value: string, at: number) => ({
+      type: 'Feature' as const,
+      geometry: line([at, 41.9], [at - 0.01, 41.91]),
+      properties: {name: 'Kennedy Expressway', ref: value, kind: 'motorway' as const, localName: 'Kennedy'},
+    });
+    const many = buildSearchIndex({
+      expressways: {
+        type: 'FeatureCollection',
+        features: [ref('I 190', -87.8), ref('I 90;I 94', -87.7), ref('I 90;I 94', -87.6)],
+      },
+    });
+    expect(searchLocations(many, 'kennedy')[0].subtitle).toBe('Expressway · I-90/94');
+  });
+
+  it('covers a whole street by its plain name, not only the part outside the city', () => {
+    const street = (name: string, south: number, north: number) => ({
+      type: 'Feature' as const,
+      geometry: line([-87.68, south], [-87.68, north]),
+      properties: {name, kind: 'primary' as const},
+    });
+    const streets = buildSearchIndex({
+      arterials: {
+        type: 'FeatureCollection',
+        features: [
+          street('Western Avenue', 41.64, 41.68),
+          street('South Western Avenue', 41.68, 41.88),
+          street('North Western Avenue', 41.88, 42.02),
+          street('North Ashland Avenue', 41.88, 41.99),
+          street('South Ashland Avenue', 41.64, 41.88),
+          street('West North Avenue', 41.91, 41.92),
+          street('South Shore Drive', 41.75, 41.78),
+        ],
+      },
+    });
+    const bounds = (query: string) => searchLocations(streets, query)[0].bounds;
+    expect(bounds('western avenue')).toEqual([-87.68, 41.64, -87.68, 42.02]);
+    expect(bounds('ashland avenue')).toEqual([-87.68, 41.64, -87.68, 41.99]);
+    expect(bounds('north western')).toEqual([-87.68, 41.88, -87.68, 42.02]);
+    // One-sided names are left alone.
+    expect(searchLocations(streets, 'shore drive').map(r => r.title)).toEqual(['South Shore Drive']);
+    expect(searchLocations(streets, 'north avenue').map(r => r.title)).toEqual(['West North Avenue']);
+  });
+
   it('finds landmarks from the places API, falling back to "Landmark" without a community area', () => {
     const [wrigley] = searchLocations(index, 'wrigley');
     expect(wrigley).toMatchObject({title: 'Wrigley Field', kind: 'landmark', subtitle: 'Landmark'});

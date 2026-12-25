@@ -1,7 +1,7 @@
 /**
  * Query client and on-disk persistence.
  *
- * Only static datasets are persisted (layers, areas). Persisting live data
+ * Only static datasets are persisted (layers, areas, bus directions). Persisting live data
  * would restore minutes-old arrivals or dock counts on the next launch and
  * show them as current.
  */
@@ -23,6 +23,7 @@ const DAY = 24 * HOUR;
 export const STALE = {
   layers: DAY,
   areas: DAY,
+  busDirections: DAY,
   places: MINUTE,
   divvy: MINUTE,
   arrivals: 30 * 1000,
@@ -47,7 +48,7 @@ export const PERSIST_MAX_AGE = 30 * DAY;
  * least PERSIST_MAX_AGE, or it is garbage-collected from memory and dropped
  * from the next write; the hooks for these roots set that.
  */
-const PERSISTED_ROOTS = new Set(['layers', 'areas']);
+const PERSISTED_ROOTS = new Set(['layers', 'areas', 'bus-directions']);
 
 /**
  * The citywide landmark query: what MapScreen loads at launch and search

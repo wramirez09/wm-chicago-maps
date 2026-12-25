@@ -30,6 +30,7 @@ import type {z} from 'zod';
 
 import {ApiError, apiFetch, apiRequest, type RawResponse} from './client';
 import {fetchGeocode, GEOCODE_MIN_LENGTH} from './geocode';
+import {BusDirections} from './nextBus';
 import {PERSIST_MAX_AGE, STALE} from './queryClient';
 import {type VehicleMode, Vehicles} from './vehicles';
 import {cacheStorage} from './storage';
@@ -50,6 +51,7 @@ export const apiKeys = {
   divvy: () => ['divvy'] as const,
   arrivals: (stop: string, mode: ArrivalsMode) => ['arrivals', mode ?? 'rail', stop] as const,
   vehicles: (mode: VehicleMode, routes: readonly string[]) => ['vehicles', mode, routes] as const,
+  busDirections: () => ['bus-directions'] as const,
   events: (bbox: Bbox | null) => ['events', bbox] as const,
   geocode: (query: string) => ['geocode', query] as const,
 };
@@ -237,6 +239,17 @@ export function useArrivals(stop: string | null, mode: ArrivalsMode = 'rail', op
     staleTime: STALE.arrivals,
     refetchInterval: STALE.arrivals,
     enabled: (options.enabled ?? true) && Boolean(stop),
+  });
+}
+
+/** Which directions each bus route runs. Changes only with CTA's schedules. */
+export function useBusDirections(options: Enabled = {}) {
+  return useQuery({
+    queryKey: apiKeys.busDirections(),
+    queryFn: ({signal}) => apiRequest('/v1/transit/bus-directions', BusDirections, {signal}),
+    staleTime: STALE.busDirections,
+    gcTime: PERSIST_MAX_AGE,
+    enabled: options.enabled ?? true,
   });
 }
 
