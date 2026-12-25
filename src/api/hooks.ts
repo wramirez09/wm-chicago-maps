@@ -28,6 +28,8 @@ import {useEffect, useState} from 'react';
 import {AppState} from 'react-native';
 import type {z} from 'zod';
 
+import {CHICAGO_BOUNDS} from '../config/map';
+import {dayBounds} from '../lib/events';
 import {ApiError, apiFetch, apiRequest, type RawResponse} from './client';
 import {fetchGeocode, GEOCODE_MIN_LENGTH} from './geocode';
 import {BusDirections} from './nextBus';
@@ -52,7 +54,7 @@ export const apiKeys = {
   arrivals: (stop: string, mode: ArrivalsMode) => ['arrivals', mode ?? 'rail', stop] as const,
   vehicles: (mode: VehicleMode, routes: readonly string[]) => ['vehicles', mode, routes] as const,
   busDirections: () => ['bus-directions'] as const,
-  events: (bbox: Bbox | null) => ['events', bbox] as const,
+  events: (day: string) => ['events', day] as const,
   geocode: (query: string) => ['geocode', query] as const,
 };
 
@@ -288,18 +290,34 @@ function useForeground(): boolean {
   return active;
 }
 
+/** The most `GET /v1/events` returns at once. A busy day is about 90. */
+const EVENTS_LIMIT = 500;
+
+/** Sources the backend leaves out unless asked, for builds that don't know them. */
+const EVENTS_INCLUDE = 'library,jambase';
+
 /**
- * Events with a location inside the viewport. The backend merges its sources
- * (owners, the Park District, ticketing partners, community submissions), so
- * the app no longer talks to any of them directly.
+ * Every event in the city on one Chicago day (YYYY-MM-DD). The backend merges
+ * its sources (owners, the Park District, ticketing partners, community
+ * submissions), so the app talks to none of them directly.
  */
-export function useEvents(bbox: Bbox | null, options: Enabled = {}) {
+export function useEvents(day: string, options: Enabled = {}) {
   return useQuery({
-    queryKey: apiKeys.events(bbox),
-    queryFn: ({signal}) =>
-      apiRequest('/v1/events', EventCollection, {query: {bbox: bbox!.join(',')}, signal}),
+    queryKey: apiKeys.events(day),
+    queryFn: ({signal}) => {
+      const {start, end} = dayBounds(day);
+      return apiRequest('/v1/events', EventCollection, {
+        query: {
+          bbox: CHICAGO_BOUNDS.join(','),
+          from: new Date(start).toISOString(),
+          to: new Date(end).toISOString(),
+          limit: EVENTS_LIMIT,
+          include: EVENTS_INCLUDE,
+        },
+        signal,
+      });
+    },
     staleTime: STALE.events,
-    enabled: (options.enabled ?? true) && bbox !== null,
-    placeholderData: previous => previous,
+    enabled: options.enabled ?? true,
   });
 }

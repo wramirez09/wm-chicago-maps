@@ -10,7 +10,11 @@ import {
 } from '../config/layers';
 import {ROUNDED, type Theme, useThemedStyles} from '../config/theme';
 
-type Props = {visibility: LayerVisibility};
+type Props = {
+  visibility: LayerVisibility;
+  /** Credit for the events on the map, when their source asks for one. */
+  eventsCredit?: string | null;
+};
 
 /**
  * Credit for the overlay data currently on the map.
@@ -26,7 +30,7 @@ type Props = {visibility: LayerVisibility};
  * to the full per-layer list. Only layers that are switched on are credited —
  * an attribution for data that is not being shown is noise.
  */
-export function LayerAttribution({visibility}: Props) {
+export function LayerAttribution({visibility, eventsCredit}: Props) {
   const styles = useThemedStyles(createStyles);
   const index = useLayers();
   const [expanded, setExpanded] = useState(false);
@@ -59,7 +63,7 @@ export function LayerAttribution({visibility}: Props) {
     return [...grouped].map(([attribution, labels]) => ({attribution, labels}));
   }, [index.data, visibility]);
 
-  if (credits.length === 0) {
+  if (credits.length === 0 && !eventsCredit) {
     return null;
   }
 
@@ -81,11 +85,13 @@ export function LayerAttribution({visibility}: Props) {
             </Text>
           ))}
         </View>
-      ) : (
+      ) : credits.length > 0 ? (
         <Text style={styles.text} numberOfLines={1}>
           {summarize(credits)}
         </Text>
-      )}
+      ) : null}
+      {/* Always in view: its terms ask for that. */}
+      {eventsCredit ? <Text style={styles.text}>{eventsCredit}</Text> : null}
     </Pressable>
   );
 }

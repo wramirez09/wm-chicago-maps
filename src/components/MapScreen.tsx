@@ -10,6 +10,7 @@ import {
 } from '@maplibre/maplibre-react-native';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
+  BackHandler,
   type GestureResponderEvent,
   Keyboard,
   type NativeSyntheticEvent,
@@ -22,12 +23,17 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {Independence, PlaceSummary} from '@wm/shared';
 
-import {BOTTOM_BAR_HEIGHT, BottomBar} from './BottomBar';
+import {BOTTOM_BAR_HEIGHT, BottomBar, type Tab} from './BottomBar';
 import {DirectionsAction} from './DirectionsAction';
+import {EventPage} from './EventPage';
+import {EventsPanel} from './EventsPanel';
 import {FeatureCard, type MapSelection} from './FeatureCard';
 import {LayerAttribution} from './LayerAttribution';
 import {LayersButton, LayersPanel} from './LayersPanel';
 import {LocateButton} from './LocateButton';
+import {ReviewForm} from './ReviewForm';
+import {ReviewsSection} from './ReviewParts';
+import {ReviewsPanel} from './ReviewsPanel';
 import {SEARCH_FIELD_HEIGHT, SearchBar} from './SearchBar';
 import {type TimesMode, TimesPanel} from './TimesPanel';
 import type {TrainAnswer} from './TrainTimes';
@@ -35,7 +41,7 @@ import {ArterialOverlay} from './overlays/ArterialOverlay';
 import {BoundaryOverlay} from './overlays/BoundaryOverlay';
 import {BusOverlay} from './overlays/BusOverlay';
 import {DivvyOverlay} from './overlays/DivvyOverlay';
-import {EventOverlay, type EventFeatureProperties} from './overlays/EventOverlay';
+import {EventOverlay} from './overlays/EventOverlay';
 import {ExpresswayOverlay} from './overlays/ExpresswayOverlay';
 import {LandmarkOverlay} from './overlays/LandmarkOverlay';
 import {MetraOverlay} from './overlays/MetraOverlay';
@@ -58,7 +64,7 @@ import {
 } from '../config/map';
 import type {GeocodeResult} from '../api/geocode';
 import {settingsStorage} from '../api/storage';
-import {type Bbox, useAreas, useBusDirections, useLayer, usePlaces, useVehicles} from '../api/hooks';
+import {type Bbox, useAreas, useBusDirections, useEvents, useLayer, usePlaces, useVehicles} from '../api/hooks';
 import type {VehicleData} from '../api/vehicles';
 import type {BusStopPlace, NextBusResult} from '../api/nextBus';
 import {fetchRoute, type RouteData, type RouteMode} from '../api/route';
@@ -93,6 +99,8 @@ import {
   type TouchPoint,
 } from '../lib/recenter';
 import {type Bounds, boundsOf, fitCamera} from '../lib/fitCamera';
+import {type EventGroup, eventsCredit, groupEvents, upcomingDays} from '../lib/events';
+import {type ReviewDraft, type ReviewSubject, useReviewDrafts} from '../lib/reviewDrafts';
 import {type Station, toStations} from '../lib/stations';
 import {isTilted, TILT, TILTED_FIT, zoomForPitch} from '../lib/tilt';
 import {degreesPerPoint, mergeTracked, trackBuses, type Tracked, trackLegs, trackTrains, zoomToNearest} from '../lib/tracking';
@@ -154,7 +162,15 @@ export function MapScreen() {
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraRef>(null);
   const [selected, setSelected] = useState<MapSelection | null>(null);
-  const [timesOpen, setTimesOpen] = useState(false);
+  const [tab, setTab] = useState<Tab>('map');
+  const timesOpen = tab === 'times';
+  // Events and reviews are lists over the map; a card waits under them.
+  const listOpen = tab === 'events' || tab === 'reviews';
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const [openEvent, setOpenEvent] = useState<EventGroup | null>(null);
+  const [reviewing, setReviewing] = useState<ReviewSubject | null>(null);
+  const {drafts, save: saveDraft, remove: removeDraft} = useReviewDrafts();
+  const draftOf = (key: string) => drafts.find(draft => draft.subject.key === key);
   const [layersOpen, setLayersOpen] = useState(false);
   const [timesMode, setTimesMode] = useState<TimesMode>('bus');
   // What each kind of times is showing. The map follows the one on screen.
@@ -264,6 +280,20 @@ export function MapScreen() {
   );
   const buses = useVehicles('bus', tracked.bus);
   const trains = useVehicles('rail', tracked.rail);
+
+  // One day of events, shared by the list and the map.
+  const days = upcomingDays(Date.now(), EVENT_DAYS);
+  const today = days[0].day;
+  const eventDay = pickedDay && pickedDay >= today ? pickedDay : today;
+  const eventsOnMap = visibility.events || tab === 'events';
+  const dayEvents = useEvents(eventDay, {enabled: eventsOnMap});
+  const events = useMemo(
+    () => groupEvents(dayEvents.data, eventDay, Date.now()),
+    [dayEvents.data, eventDay],
+  );
+  const eventDayName = days
+    .filter(option => option.day === eventDay)
+    .map(({name, date}) => (eventDay === today ? name : `${name} ${date}`))[0];
 
   // Boundary polygons are fetched only while their layer is on.
   const communityAreas = useAreas({enabled: visibility.neighborhoods});
@@ -393,6 +423,11 @@ export function MapScreen() {
   const select = useCallback((selection: MapSelection | null, layer?: LayerKey) => {
     setSelected(selection);
     setLayersOpen(false);
+    if (selection) {
+      // It has a card to show, which a list would cover.
+      setTab(current => (current === 'times' ? current : 'map'));
+      setOpenEvent(null);
+    }
     // Going from one bus stop to the next keeps the buses.
     setBusesForStop(current => current && layer === 'bus');
     // A route belongs to the selection it was asked for.
@@ -479,6 +514,8 @@ export function MapScreen() {
         accent: result.accent,
         coordinates: result.center,
         live: result.live,
+        review:
+          result.live?.kind === 'place' ? reviewOfPlace(result.live.id, result.title) : undefined,
         tracked: result.tracked,
       });
 
@@ -499,7 +536,7 @@ export function MapScreen() {
   const openTimes = useCallback(() => {
     cameraClaimed.current = true;
     select(null);
-    setTimesOpen(true);
+    setTab('times');
   }, [select]);
 
   const handleBusAnswer = useCallback(
@@ -542,7 +579,7 @@ export function MapScreen() {
   /** From a train answer to the station's card, as tapping it would open. */
   const handleShowStation = useCallback(
     (station: Station) => {
-      setTimesOpen(false);
+      setTab('map');
       setChosenLayers(current => (current.transit ? current : {...current, transit: true}));
       stopFollowing();
       const lines = station.lines.join(', ');
@@ -567,7 +604,7 @@ export function MapScreen() {
   /** From a bus answer to the stop itself: every bus there, and how to reach it. */
   const handleShowBusStop = useCallback(
     (stop: BusStopPlace, busRoute: string) => {
-      setTimesOpen(false);
+      setTab('map');
       stopFollowing();
       select({
         title: stop.name,
@@ -809,16 +846,68 @@ export function MapScreen() {
   }, [buses.data, panelStop, route, trains.data, watchedStop]);
 
   const handleMapPress = useCallback(() => select(null), [select]);
+  const handleMapBackgroundPress = listOpen ? undefined : handleMapPress;
 
   const toggleLayers = useCallback(() => {
     Keyboard.dismiss();
     setLayersOpen(open => !open);
   }, []);
 
-  const showMap = useCallback(() => {
-    setTimesOpen(false);
-    setLayersOpen(false);
-  }, []);
+  const showTab = useCallback(
+    (next: Tab) => {
+      Keyboard.dismiss();
+      setLayersOpen(false);
+      if (next === 'times') {
+        openTimes();
+      } else {
+        setTab(next);
+      }
+    },
+    [openTimes],
+  );
+
+  const handleEventDirections = useCallback(
+    (event: EventGroup) => {
+      stopFollowing();
+      setChosenLayers(current => ({...current, events: true}));
+      select({
+        title: event.title,
+        subtitle: event.venue ?? 'Event',
+        accent: LAYER_ACCENT.events,
+        coordinates: event.coordinates,
+      });
+      openedZoom.current = FOCUS_ZOOM.events;
+      cameraRef.current?.easeTo({center: event.coordinates, zoom: FOCUS_ZOOM.events, duration: 600});
+    },
+    [select, stopFollowing],
+  );
+
+  const handleSaveDraft = useCallback(
+    (draft: ReviewDraft) => {
+      saveDraft(draft);
+      setReviewing(null);
+    },
+    [saveDraft],
+  );
+
+  // Android's back button closes whatever is on top before leaving the app.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (reviewing) {
+        setReviewing(null);
+      } else if (openEvent) {
+        setOpenEvent(null);
+      } else if (layersOpen) {
+        setLayersOpen(false);
+      } else if (tab !== 'map') {
+        setTab('map');
+      } else {
+        return false;
+      }
+      return true;
+    });
+    return () => subscription.remove();
+  }, [layersOpen, openEvent, reviewing, tab]);
 
   const hints: string[] = [];
   if (outsideChicago) {
@@ -842,7 +931,7 @@ export function MapScreen() {
           key={theme.name}
           style={styles.map}
           mapStyle={theme.mapStyle}
-          onPress={handleMapPress}
+          onPress={handleMapBackgroundPress}
           onDidFinishLoadingStyle={() => setMapReady(true)}
           onRegionDidChange={handleRegionDidChange}
           compass
@@ -978,16 +1067,9 @@ export function MapScreen() {
             }))}
           />
           <EventOverlay
-            visible={visibility.events}
-            bbox={placesBbox}
-            onPress={selectFeature<EventFeatureProperties>('events', p => ({
-              title: p.title,
-              subtitle: [p.venueName, sourceLabel(p.source)].filter(Boolean).join(' · '),
-              details: [
-                p.startsAt ? new Date(p.startsAt).toLocaleString() : undefined,
-                p.free ? 'Free' : undefined,
-              ].filter((line): line is string => Boolean(line)),
-            }))}
+            visible={eventsOnMap}
+            events={events}
+            onOpen={setOpenEvent}
           />
           <LandmarkOverlay
             visible={visibility.landmarks}
@@ -1000,6 +1082,7 @@ export function MapScreen() {
                 .filter(Boolean)
                 .join(' · '),
               live: {kind: 'place', id: p.id},
+              review: reviewOfPlace(p.id, p.name),
             }))}
           />
 
@@ -1010,6 +1093,42 @@ export function MapScreen() {
         </Map>
       </View>
 
+      {listOpen ? (
+        <View
+          style={[
+            styles.listWrapper,
+            {
+              bottom: barHeight,
+              top:
+                insets.top +
+                EDGE +
+                SEARCH_FIELD_HEIGHT +
+                (tab === 'events' ? EVENTS_GAP : 2 * STACK_GAP),
+            },
+          ]}>
+          {tab === 'events' ? (
+            <EventsPanel
+              days={days}
+              day={eventDay}
+              onDay={setPickedDay}
+              events={events}
+              loading={dayEvents.isPending}
+              failed={dayEvents.isError}
+              onRetry={dayEvents.refetch}
+              from={userLocation}
+              onOpen={setOpenEvent}
+            />
+          ) : (
+            <ReviewsPanel
+              drafts={drafts}
+              onWrite={setReviewing}
+              onDelete={removeDraft}
+              onFindPlace={() => setTab('map')}
+            />
+          )}
+        </View>
+      ) : null}
+
       <View
         style={[styles.topWrapper, {top: insets.top + EDGE}]}
         pointerEvents="box-none">
@@ -1018,7 +1137,7 @@ export function MapScreen() {
           visible={timesOpen}
           mode={timesMode}
           onModeChange={setTimesMode}
-          onClose={() => setTimesOpen(false)}
+          onClose={() => setTab('map')}
           busDirections={busDirections.data?.routes}
           stations={stations}
           onShowStop={handleShowBusStop}
@@ -1034,7 +1153,7 @@ export function MapScreen() {
             <LayersButton open={layersOpen} onPress={toggleLayers} />
           </View>
         )}
-        {hints.map(hint => (
+        {listOpen ? null : hints.map(hint => (
           <View key={hint} style={styles.hint}>
             <Text style={styles.hintText}>{hint}</Text>
           </View>
@@ -1044,17 +1163,20 @@ export function MapScreen() {
       {/* Bottom-left: credits for the overlay data, which differ per layer and
           come from the layer index. Hidden behind the card, like the locate
           button, so nothing sits under an open card. */}
-      {selected || layersOpen ? null : (
+      {selected || layersOpen || listOpen ? null : (
         <View
           style={[styles.attributionWrapper, {bottom: barHeight + EDGE + LOGO_HEIGHT + 4}]}
           pointerEvents="box-none">
-          <LayerAttribution visibility={visibility} />
+          <LayerAttribution
+            visibility={visibility}
+            eventsCredit={eventsOnMap ? eventsCredit(events) : null}
+          />
         </View>
       )}
 
       {/* Bottom-right, beside the basemap's own attribution button, and hidden
           behind the card while one is open so the two never overlap. */}
-      {selected || layersOpen ? null : (
+      {selected || layersOpen || listOpen ? null : (
         <View
           style={[styles.locateWrapper, {bottom: barHeight + EDGE}]}
           pointerEvents="box-none">
@@ -1066,7 +1188,7 @@ export function MapScreen() {
         </View>
       )}
 
-      {selected && !layersOpen ? (
+      {selected && !layersOpen && !listOpen ? (
         <View
           style={[styles.cardWrapper, {paddingBottom: barHeight + 14}]}
           onLayout={event => {
@@ -1077,16 +1199,25 @@ export function MapScreen() {
             selection={selected}
             onDismiss={handleMapPress}
             footer={
-              selected.coordinates ? (
-                <DirectionsAction
-                  mode={routeMode}
-                  route={route}
-                  loading={routeLoading}
-                  error={routeError}
-                  onRequest={requestDirections}
-                  onClear={clearRoute}
-                />
-              ) : null
+              <>
+                {selected.coordinates ? (
+                  <DirectionsAction
+                    mode={routeMode}
+                    route={route}
+                    loading={routeLoading}
+                    error={routeError}
+                    onRequest={requestDirections}
+                    onClear={clearRoute}
+                  />
+                ) : null}
+                {selected.review ? (
+                  <ReviewsSection
+                    subject={selected.review}
+                    draft={draftOf(selected.review.key)}
+                    onWrite={setReviewing}
+                  />
+                ) : null}
+              </>
             }
           />
         </View>
@@ -1109,15 +1240,47 @@ export function MapScreen() {
         </View>
       ) : null}
 
-      <BottomBar timesOpen={timesOpen} onMap={showMap} onTimes={openTimes} />
+      <BottomBar tab={tab} onTab={showTab} />
+
+      {openEvent ? (
+        <EventPage
+          event={openEvent}
+          dayName={eventDayName}
+          from={userLocation}
+          draft={draftOf(`event:${openEvent.key}`)}
+          onClose={() => setOpenEvent(null)}
+          onDirections={handleEventDirections}
+          onWrite={setReviewing}
+        />
+      ) : null}
+
+      {reviewing ? (
+        <ReviewForm
+          subject={reviewing}
+          draft={draftOf(reviewing.key)}
+          onSave={handleSaveDraft}
+          onClose={() => setReviewing(null)}
+        />
+      ) : null}
     </View>
   );
 }
 
+/** How far ahead the row of days goes. */
+const EVENT_DAYS = 6;
+/** Map left showing between the search bar and the events list. */
+const EVENTS_GAP = 130;
 const NO_INSETS = {top: 0, bottom: 0};
 /** The locate button's width, and the basemap logo's height. */
 const LOCATE_SIZE = 48;
 const LOGO_HEIGHT = 23;
+
+/** The same place, however it was opened, has the same review. */
+const reviewOfPlace = (id: string, title: string): ReviewSubject => ({
+  key: `place:${id}`,
+  title,
+  subtitle: 'Landmark',
+});
 
 /** The live vehicles line under the search bar, and the gaps around it. */
 const HINT_ROOM = 56;
@@ -1186,16 +1349,6 @@ function centerOf(geometry: GeoJSON.Geometry): [number, number] | null {
   return null;
 }
 
-/**
- * "park_district" → "Park district". Derived from the value rather than a
- * lookup table, so the app never spells out partner names and a new backend
- * source still gets a sensible label.
- */
-function sourceLabel(source: string): string {
-  const words = source.replace(/_/g, ' ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     container: {flex: 1},
@@ -1217,6 +1370,7 @@ const createStyles = (theme: Theme) =>
     locateWrapper: {position: 'absolute', right: EDGE, alignItems: 'flex-end', gap: 10},
     searchRow: {flexDirection: 'row', alignItems: 'flex-start', gap: STACK_GAP},
     search: {flex: 1},
+    listWrapper: {position: 'absolute', left: 0, right: 0},
     layersWrapper: {position: 'absolute', left: 0, right: 0, justifyContent: 'flex-end'},
     attributionWrapper: {position: 'absolute', left: EDGE, right: EDGE + LOCATE_SIZE},
     cardWrapper: {

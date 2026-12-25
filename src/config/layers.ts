@@ -88,7 +88,7 @@ export const LAYER_NOTE: Record<LayerKey, string> = {
   metra: 'Commuter lines and stations',
   landmarks: 'Sights around the city',
   divvy: 'Bikes and open docks',
-  events: 'What is on, and where',
+  events: 'For the day picked in Events',
   neighborhoods: 'Community area borders',
 };
 
@@ -106,10 +106,10 @@ export const LAYER_ORDER: LayerKey[] = [
 ];
 
 /**
- * Layers whose endpoint the backend doesn't serve yet. A chip for one would
- * turn on and draw nothing. Remove a layer from here once its data is live.
+ * Layers without a switch, because their data was not served when the app last
+ * checked. Remove a layer from here once it has been tried against live data.
  */
-const NOT_SERVED: ReadonlySet<LayerKey> = new Set(['divvy', 'events', 'neighborhoods']);
+const NOT_SERVED: ReadonlySet<LayerKey> = new Set(['divvy', 'neighborhoods']);
 
 /** The switches in the Layers panel, in order. */
 export const LAYER_CHIPS: LayerKey[] = LAYER_ORDER.filter(key => !NOT_SERVED.has(key));

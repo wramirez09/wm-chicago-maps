@@ -1,6 +1,7 @@
 import React from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 
+import type {ReviewSubject} from '../lib/reviewDrafts';
 import type {Tracked} from '../lib/tracking';
 import {type LiveDetail, SelectionDetails} from './SelectionDetails';
 import {inked, ROUNDED, type Theme, useThemedStyles} from '../config/theme';
@@ -19,6 +20,8 @@ export type MapSelection = {
   live?: LiveDetail;
   /** Buses or trains to show moving on the map while this is open. */
   tracked?: Tracked;
+  /** Set when this is something people can review. */
+  review?: ReviewSubject;
 };
 
 type Props = {

@@ -47,6 +47,7 @@ describe('layer config', () => {
       'bus',
       'metra',
       'landmarks',
+      'events',
     ]);
   });
 

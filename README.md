@@ -102,7 +102,9 @@ Note: this project uses **npm** (`package-lock.json`), not yarn or pnpm.
 | `src/config/layers.ts` | Layer keys, accent colours, labels, focus zooms |
 | `src/components/MapScreen.tsx` | Map, camera, overlay wiring, tap handling |
 | `src/components/overlays/` | One component per layer (source + style layers) |
-| `src/components/BottomBar.tsx` | The bar along the bottom: the map, and bus and train times |
+| `src/components/BottomBar.tsx` | The bar along the bottom: the map, bus and train times, events, reviews |
+| `src/components/EventsPanel.tsx`, `EventPage.tsx`, `src/lib/events.ts` | What's on by Chicago day; repeated times at a venue are one event |
+| `src/components/ReviewsPanel.tsx`, `ReviewForm.tsx`, `ReviewParts.tsx`, `src/lib/reviewDrafts.ts` | Reviews. The API has no reviews endpoint, so they are drafts kept on the phone |
 | `src/components/LayersPanel.tsx` | The Layers button and its panel: day or night, flat or 3D, and a switch for each overlay |
 | `src/lib/tilt.ts` | The 3D view's angles |
 | `src/components/SearchBar.tsx` | Search field + results list |
@@ -245,7 +247,7 @@ first row, and they start working when the endpoint exists.
 
 | Feature | Needs |
 | --- | --- |
-| Divvy, areas, events | Their endpoints on the AWS backend, which answer `404` until then. Their switches are hidden by `NOT_SERVED` in `src/config/layers.ts` |
+| Divvy, areas | Served by the AWS backend, but not turned on in the app: hidden by `NOT_SERVED` in `src/config/layers.ts` |
 | Sign-in, vouching, submissions | `/v1/auth/*` and `/v1/me` on the AWS backend |
 | Metra arrivals | Metra support in the backend (`/v1/transit/arrivals?mode=metra` answers `400`, "not implemented yet") |
 | Weather chip | A weather endpoint |
