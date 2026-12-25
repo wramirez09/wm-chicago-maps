@@ -14,6 +14,7 @@ import {
   Image,
   type LayoutChangeEvent,
   type NativeSyntheticEvent,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -29,6 +30,7 @@ import {LayerAttribution} from './LayerAttribution';
 import {LayerToggle} from './LayerToggle';
 import {LocateButton} from './LocateButton';
 import {SEARCH_FIELD_HEIGHT, SearchBar} from './SearchBar';
+import {MapSwitch} from './MapSwitch';
 import {ThemeButton} from './ThemeButton';
 import {type TimesMode, TimesPanel} from './TimesPanel';
 import type {TrainAnswer} from './TrainTimes';
@@ -58,6 +60,7 @@ import {
   MIN_ZOOM,
 } from '../config/map';
 import type {GeocodeResult} from '../api/geocode';
+import {settingsStorage} from '../api/storage';
 import {type Bbox, useAreas, useBusDirections, useLayer, usePlaces, useVehicles} from '../api/hooks';
 import type {VehicleData} from '../api/vehicles';
 import type {BusStopPlace, NextBusResult} from '../api/nextBus';
@@ -94,6 +97,7 @@ import {
 } from '../lib/recenter';
 import {type Bounds, boundsOf, fitCamera} from '../lib/fitCamera';
 import {type Station, toStations} from '../lib/stations';
+import {isTilted, TILT, TILTED_FIT, zoomForPitch} from '../lib/tilt';
 import {degreesPerPoint, mergeTracked, trackBuses, type Tracked, trackLegs, trackTrains, zoomToNearest} from '../lib/tracking';
 import type {SearchResult} from '../search/searchIndex';
 import {HIGHLIGHT, inked, ON_HIGHLIGHT, ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
@@ -145,6 +149,8 @@ const NO_VEHICLES: VehicleData[] = [];
 
 type Viewport = {zoom: number; center: [number, number]; bearing: number; pitch: number};
 
+const TILT_STORAGE_KEY = 'tilted';
+
 export function MapScreen() {
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
@@ -169,6 +175,16 @@ export function MapScreen() {
     [busesForStop, chosenLayers],
   );
   const [viewport, setViewport] = useState<Viewport | null>(null);
+  // From the camera itself, since two fingers can tilt the map as well.
+  const [tilted, setTilted] = useState(() => settingsStorage.getBoolean(TILT_STORAGE_KEY) ?? false);
+  // Where a new map opens: at launch, and again when the theme replaces it.
+  const opening = viewport ?? {
+    center: CHICAGO_CENTER,
+    zoom: CHICAGO_ZOOM,
+    pitch: tilted ? TILT.pitch : 0,
+    bearing: tilted ? TILT.bearing : 0,
+  };
+  const angle = useRef({pitch: opening.pitch, bearing: opening.bearing});
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
   const [recenterMode, setRecenterMode] = useState<RecenterMode>('off');
   const [outsideChicago, setOutsideChicago] = useState(false);
@@ -343,6 +359,8 @@ export function MapScreen() {
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
       const {bounds, zoom, center, bearing, pitch} = event.nativeEvent;
       setViewport({zoom, center, bearing, pitch});
+      angle.current = {pitch, bearing};
+      setTilted(isTilted(pitch));
 
       if (placesTimer.current) {
         clearTimeout(placesTimer.current);
@@ -440,8 +458,11 @@ export function MapScreen() {
         },
         {min: MIN_ZOOM, max: 16},
       );
-      openedZoom.current = camera.zoom;
-      cameraRef.current?.easeTo({...camera, bearing: 0, duration: 700});
+      const zoom = isTilted(angle.current.pitch)
+        ? Math.max(MIN_ZOOM, camera.zoom - TILTED_FIT)
+        : camera.zoom;
+      openedZoom.current = zoom;
+      cameraRef.current?.easeTo({center: camera.center, zoom, bearing: 0, duration: 700});
     },
     [chipRowHeight, insets.top, screen],
   );
@@ -495,7 +516,7 @@ export function MapScreen() {
       setAnswers(current => ({...current, bus}));
       if (result?.stop) {
         stopFollowing();
-        cameraRef.current?.easeTo({...belowPanel(result.stop.coordinates, 13), duration: 600});
+        cameraRef.current?.easeTo({...belowPanel(result.stop.coordinates, 13, angle.current.bearing), duration: 600});
       }
     },
     [stopFollowing],
@@ -517,7 +538,7 @@ export function MapScreen() {
   useEffect(() => {
     if (trainStop) {
       stopFollowing();
-      cameraRef.current?.easeTo({...belowPanel(trainStop, 13), duration: 600});
+      cameraRef.current?.easeTo({...belowPanel(trainStop, 13, angle.current.bearing), duration: 600});
     }
   }, [stopFollowing, trainStop]);
 
@@ -606,7 +627,7 @@ export function MapScreen() {
       cameraRef.current?.easeTo({
         center: [coordinates.longitude, coordinates.latitude],
         zoom: recenterZoom(viewport?.zoom ?? CHICAGO_ZOOM),
-        bearing: 0,
+        bearing: restingBearing(angle.current.pitch),
         duration,
       });
       followTimer.current = setTimeout(() => {
@@ -656,9 +677,30 @@ export function MapScreen() {
     setRecenterMode(mode);
     if (mode === 'follow') {
       // Leaving compass mode: back to north up, as Google Maps does.
-      cameraRef.current?.setStop({bearing: 0, duration: 300});
+      cameraRef.current?.setStop({bearing: restingBearing(angle.current.pitch), duration: 300});
     }
   }, []);
+
+  const toggleTilt = useCallback(() => {
+    const next = !tilted;
+    cameraClaimed.current = true;
+    settingsStorage.set(TILT_STORAGE_KEY, next);
+    setTilted(next);
+    const current = viewport?.zoom ?? CHICAGO_ZOOM;
+    const pitch = next ? TILT.pitch : 0;
+    cameraRef.current?.easeTo({
+      center: viewport?.center ?? CHICAGO_CENTER,
+      zoom: zoomForPitch(
+        next ? Math.max(current, TILT.zoom) : current,
+        angle.current.pitch,
+        pitch,
+        Platform.OS,
+      ),
+      pitch,
+      bearing: next ? TILT.bearing : 0,
+      duration: 700,
+    });
+  }, [tilted, viewport]);
 
   const requestDirections = useCallback(async (mode: RouteMode) => {
     const destination = selected?.coordinates;
@@ -762,7 +804,7 @@ export function MapScreen() {
     const zoom = zoomToNearest(watchedStop, vehicles, closest);
     if (zoom < closest) {
       cameraRef.current?.easeTo({
-        ...(panelStop ? belowPanel(watchedStop, zoom) : {center: watchedStop, zoom}),
+        ...(panelStop ? belowPanel(watchedStop, zoom, angle.current.bearing) : {center: watchedStop, zoom}),
         duration: 800,
       });
     }
@@ -815,7 +857,10 @@ export function MapScreen() {
           attributionPosition={{bottom: insets.bottom + EDGE, right: EDGE}}>
           <Camera
             ref={cameraRef}
-            initialViewState={viewport ?? {center: CHICAGO_CENTER, zoom: CHICAGO_ZOOM}}
+            initialViewState={{
+              ...opening,
+              zoom: zoomForPitch(opening.zoom, 0, opening.pitch, Platform.OS),
+            }}
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
             maxBounds={CHICAGO_BOUNDS}
@@ -1023,6 +1068,13 @@ export function MapScreen() {
               <Text style={styles.busButtonText}>Bus & train times</Text>
             </Pressable>
           )}
+          <MapSwitch
+            testID="tilt-button"
+            label="Tilted 3D view"
+            on={tilted}
+            face={tilted ? '2D' : '3D'}
+            onPress={toggleTilt}
+          />
           <ThemeButton />
           <LocateButton
             mode={recenterMode}
@@ -1071,10 +1123,18 @@ type TimesAnswer = {tracked: Tracked | null; stop: [number, number] | null};
 
 const NO_ANSWERS: Record<TimesMode, TimesAnswer | null> = {bus: null, train: null};
 
+/** Which way is up when nothing else decides: north, or the 3D view's turn. */
+const restingBearing = (pitch: number) => (isTilted(pitch) ? TILT.bearing : 0);
+
 /** A camera that puts a stop below the times panel, not underneath it. */
-function belowPanel([lng, lat]: readonly [number, number], zoom: number) {
-  const up = 150 * degreesPerPoint(zoom) * Math.cos((lat * Math.PI) / 180);
-  return {center: [lng, lat + up] as [number, number], zoom};
+function belowPanel([lng, lat]: readonly [number, number], zoom: number, bearing: number) {
+  const up = 150 * degreesPerPoint(zoom);
+  const turn = (bearing * Math.PI) / 180;
+  const center: [number, number] = [
+    lng + up * Math.sin(turn),
+    lat + up * Math.cos(turn) * Math.cos((lat * Math.PI) / 180),
+  ];
+  return {center, zoom};
 }
 
 /** One line on what the moving markers are, or why there are none. */

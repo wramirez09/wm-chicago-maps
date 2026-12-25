@@ -7,6 +7,7 @@ import App from '../../../App';
 import {settingsStorage} from '../../api/storage';
 import {CHICAGO_CENTER} from '../../config/map';
 import {THEMES} from '../../config/theme';
+import {zoomForPitch} from '../../lib/tilt';
 
 let mockMapProps: Record<string, any> = {};
 const mockStarts: any[] = [];
@@ -54,7 +55,9 @@ it('changes look with the phone, and keeps the map where it was', async () => {
   await act(async () => tree.update(<App />));
 
   expect(mockMapProps.mapStyle).toBe(THEMES.night.mapStyle);
-  expect(mockStarts).toEqual([expect.anything(), view]);
+  // The zoom allows for how iOS applies a tilt; see zoomForPitch.
+  const zoom = zoomForPitch(view.zoom, 0, view.pitch, ReactNative.Platform.OS);
+  expect(mockStarts).toEqual([expect.anything(), {...view, zoom}]);
   expect(tree.root.findByType(StatusBar).props.barStyle).toBe('light-content');
 
   await act(async () => tree.unmount());
@@ -69,7 +72,7 @@ describe('theme button', () => {
     });
   const close = () => act(async () => tree.unmount());
   const button = () =>
-    tree.root.findAll(n => n.props.testID === 'theme-button' && n.props.onPress)[0]!;
+    tree.root.findAll(n => n.props.testID === 'theme-button' && n.props.accessibilityRole)[0]!;
 
   beforeEach(() => jest.useFakeTimers());
   afterEach(async () => {

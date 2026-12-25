@@ -7,6 +7,8 @@ A bare React Native app (no Expo) rendering a MapLibre map of Chicago.
   "Liberty", with its 3D buildings: a summer day, and a neon night that follows
   the phone's dark mode until someone picks one with the 🌙 button. Free, no API key. See
   [Changing the look](#changing-the-look).
+- **3D view:** the 3D button leans the map back, turns it and moves in to where
+  the buildings stand up; 2D goes back. Two fingers tilt it too.
 - **Data:** every overlay, place and live feed comes from
   [wm-chicago-maps-backend](https://github.com/wramirez09/wm-chicago-maps-backend).
   The app calls exactly one host — the API — plus OpenFreeMap for basemap
@@ -100,6 +102,8 @@ Note: this project uses **npm** (`package-lock.json`), not yarn or pnpm.
 | `src/config/layers.ts` | Layer keys, accent colours, labels, focus zooms |
 | `src/components/MapScreen.tsx` | Map, camera, overlay wiring, tap handling |
 | `src/components/overlays/` | One component per layer (source + style layers) |
+| `src/components/ThemeButton.tsx` | Switches between day and neon night |
+| `src/components/MapSwitch.tsx`, `src/lib/tilt.ts` | The round on/off buttons over the map; the 3D view's angles |
 | `src/components/LayerToggle.tsx` | Chips that show/hide each overlay |
 | `src/components/SearchBar.tsx` | Search field + results list |
 | `src/components/FeatureCard.tsx` | Bottom card shown when a feature is tapped |
