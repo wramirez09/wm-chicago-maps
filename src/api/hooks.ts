@@ -31,7 +31,7 @@ import type {z} from 'zod';
 import {ApiError, apiFetch, apiRequest, type RawResponse} from './client';
 import {fetchGeocode, GEOCODE_MIN_LENGTH} from './geocode';
 import {BusDirections} from './nextBus';
-import {PERSIST_MAX_AGE, STALE} from './queryClient';
+import {LAYER_RETRY, PERSIST_MAX_AGE, STALE} from './queryClient';
 import {type VehicleMode, Vehicles} from './vehicles';
 import {cacheStorage} from './storage';
 
@@ -143,6 +143,9 @@ export function useLayer<K extends LayerKey>(key: K, options: Enabled = {}) {
     queryFn: ({signal}) => fetchLayer(key, queryClient, signal),
     staleTime: STALE.layers,
     gcTime: PERSIST_MAX_AGE,
+    // A layer whose data isn't built yet answers 503. Nothing else would ask
+    // again while the layer stays on.
+    refetchInterval: query => (query.state.status === 'error' ? LAYER_RETRY : false),
     enabled: options.enabled ?? true,
   });
 }
@@ -151,7 +154,7 @@ export function useLayers() {
   return useQuery({
     queryKey: apiKeys.layers(),
     queryFn: ({signal}) => apiRequest('/v1/layers', LayerIndex, {signal}),
-    staleTime: STALE.layers,
+    staleTime: STALE.layerIndex,
   });
 }
 

@@ -22,6 +22,8 @@ const DAY = 24 * HOUR;
 
 export const STALE = {
   layers: DAY,
+  // Tiny, and it carries the credits, which have to match the data on screen.
+  layerIndex: HOUR,
   areas: DAY,
   busDirections: DAY,
   places: MINUTE,
@@ -34,6 +36,9 @@ export const STALE = {
   // An address does not move; the same query answers the same way all day.
   geocode: DAY,
 } as const;
+
+/** How soon to ask again for a layer that failed; the backend's own Retry-After. */
+export const LAYER_RETRY = 5 * MINUTE;
 
 /**
  * How long a persisted layer survives without a successful refetch. Not the
