@@ -8,11 +8,12 @@ import {
   UserLocation,
   type ViewStateChangeEvent,
 } from '@maplibre/maplibre-react-native';
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   type GestureResponderEvent,
   type LayoutChangeEvent,
   type NativeSyntheticEvent,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -20,6 +21,7 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {Independence, PlaceSummary} from '@wm/shared';
 
+import {BusTimes} from './BusTimes';
 import {DirectionsAction} from './DirectionsAction';
 import {FeatureCard, type MapSelection} from './FeatureCard';
 import {LayerAttribution} from './LayerAttribution';
@@ -35,6 +37,7 @@ import {ExpresswayOverlay} from './overlays/ExpresswayOverlay';
 import {LandmarkOverlay} from './overlays/LandmarkOverlay';
 import {MetraOverlay} from './overlays/MetraOverlay';
 import {RouteOverlay} from './overlays/RouteOverlay';
+import {VehicleOverlay} from './overlays/VehicleOverlay';
 import {TransitOverlay} from './overlays/TransitOverlay';
 import {
   FOCUS_ZOOM,
@@ -52,7 +55,9 @@ import {
   MIN_ZOOM,
 } from '../config/map';
 import type {GeocodeResult} from '../api/geocode';
-import {type Bbox, useAreas, useLayer, usePlaces} from '../api/hooks';
+import {type Bbox, useAreas, useLayer, usePlaces, useVehicles} from '../api/hooks';
+import type {VehicleData} from '../api/vehicles';
+import type {BusStopPlace, NextBusResult} from '../api/nextBus';
 import {fetchRoute, type RouteData, type RouteMode} from '../api/route';
 import type {
   AreaSummary,
@@ -84,6 +89,7 @@ import {
   toTrackUserLocation,
   type TouchPoint,
 } from '../lib/recenter';
+import {mergeTracked, trackBuses, type Tracked, trackLegs, trackTrains} from '../lib/tracking';
 import type {SearchResult} from '../search/searchIndex';
 
 /**
@@ -128,12 +134,18 @@ const INDEPENDENCE_LABEL: Record<Independence, string | null> = {
   excluded: null,
 };
 
+/** One identity, so an idle overlay does not restart its animation. */
+const NO_VEHICLES: VehicleData[] = [];
+
 type Viewport = {zoom: number; center: [number, number]};
 
 export function MapScreen() {
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraRef>(null);
   const [selected, setSelected] = useState<MapSelection | null>(null);
+  const [busTimesOpen, setBusTimesOpen] = useState(false);
+  // The buses in the current bus times answer; shown while that panel is open.
+  const [answeredBuses, setAnsweredBuses] = useState<Tracked | null>(null);
   const [visibility, setVisibility] =
     useState<LayerVisibility>(INITIAL_VISIBILITY);
   const [viewport, setViewport] = useState<Viewport | null>(null);
@@ -194,6 +206,20 @@ export function MapScreen() {
     lastLandmarks.current = landmarks.data;
   }
   const landmarkData = landmarks.data ?? lastLandmarks.current;
+
+  // Live buses and trains, for whatever was asked about: the open card, the
+  // rides of a transit trip, or the bus times answer.
+  const tracked = useMemo(
+    () =>
+      mergeTracked(
+        route ? trackLegs(route.legs) : null,
+        selected?.tracked,
+        busTimesOpen ? answeredBuses : null,
+      ),
+    [answeredBuses, busTimesOpen, route, selected?.tracked],
+  );
+  const buses = useVehicles('bus', tracked.bus);
+  const trains = useVehicles('rail', tracked.rail);
 
   // Boundary polygons are fetched only while their layer is on.
   const communityAreas = useAreas({enabled: visibility.neighborhoods});
@@ -376,6 +402,7 @@ export function MapScreen() {
         accent: result.accent,
         coordinates: result.center,
         live: result.live,
+        tracked: result.tracked,
       });
 
       cameraRef.current?.easeTo({
@@ -383,6 +410,45 @@ export function MapScreen() {
         zoom: result.zoom,
         duration: 600,
       });
+    },
+    [select, stopFollowing],
+  );
+
+  const openBusTimes = useCallback(() => {
+    select(null);
+    setBusTimesOpen(true);
+  }, [select]);
+
+  const handleBusAnswer = useCallback(
+    (result: NextBusResult | null) => {
+      const {kind, routeId} = result?.answer ?? {};
+      const known = kind === 'ARRIVALS' || kind === 'NO_ARRIVALS';
+      setAnsweredBuses(known && routeId ? trackBuses(routeId) : null);
+      if (result?.stop) {
+        stopFollowing();
+        const [lng, lat] = result.stop.coordinates;
+        // Centred north of the stop, which puts it below the panel.
+        cameraRef.current?.easeTo({center: [lng, lat + 0.01], zoom: 13, duration: 600});
+      }
+    },
+    [stopFollowing],
+  );
+
+  /** From a bus answer to the stop itself: every bus there, and how to reach it. */
+  const handleShowBusStop = useCallback(
+    (stop: BusStopPlace, busRoute: string) => {
+      setBusTimesOpen(false);
+      setVisibility(current => (current.bus ? current : {...current, bus: true}));
+      stopFollowing();
+      select({
+        title: stop.name,
+        subtitle: `Bus stop · ${busRoute}`,
+        accent: LAYER_ACCENT.bus,
+        coordinates: stop.coordinates,
+        live: {kind: 'arrivals', stop: stop.id, mode: 'bus'},
+        tracked: trackBuses(busRoute),
+      });
+      cameraRef.current?.easeTo({center: stop.coordinates, zoom: FOCUS_ZOOM.bus, duration: 600});
     },
     [select, stopFollowing],
   );
@@ -520,6 +586,9 @@ export function MapScreen() {
     hints.push("You're outside Chicago, so the map stays on the city");
   }
 
+  hints.push(...liveHints(tracked.bus, buses, 'bus', 'buses'));
+  hints.push(...liveHints(tracked.rail, trains, 'train', 'trains'));
+
   return (
     <View style={styles.container}>
       {/* Observes touches without claiming them, so the map still gets every
@@ -599,7 +668,7 @@ export function MapScreen() {
               'transit',
               p =>
                 'line' in p
-                  ? {title: `${p.line} Line`, subtitle: 'CTA rail'}
+                  ? {title: `${p.line} Line`, subtitle: 'CTA rail', tracked: trackTrains(p.line)}
                   : {
                       title: p.name,
                       subtitle: p.lines ? `CTA · ${p.lines}` : 'CTA station',
@@ -608,6 +677,7 @@ export function MapScreen() {
                       live: p.stopId
                         ? {kind: 'arrivals', stop: p.stopId, mode: 'rail'}
                         : undefined,
+                      tracked: trackTrains(p.lines),
                     },
             )}
           />
@@ -617,13 +687,18 @@ export function MapScreen() {
             stops={busStops.data}
             onPress={selectFeature<BusRouteProperties | BusStopProperties>('bus', p =>
               'route' in p
-                ? {title: `Route ${p.route}`, subtitle: p.name || 'CTA bus'}
+                ? {
+                    title: `Route ${p.route}`,
+                    subtitle: p.name || 'CTA bus',
+                    tracked: trackBuses(p.route),
+                  }
                 : {
                     title: p.name,
                     subtitle: p.routes ? `Bus stop · ${p.routes}` : 'Bus stop',
                     live: p.stopId
                       ? {kind: 'arrivals', stop: p.stopId, mode: 'bus'}
                       : undefined,
+                    tracked: trackBuses(p.routes),
                   },
             )}
           />
@@ -685,6 +760,9 @@ export function MapScreen() {
             }))}
           />
 
+          <VehicleOverlay mode="bus" vehicles={buses.data?.vehicles ?? NO_VEHICLES} />
+          <VehicleOverlay mode="rail" vehicles={trains.data?.vehicles ?? NO_VEHICLES} />
+
           {userLocation ? <UserLocation animated accuracy heading={recenterMode === 'heading'} /> : null}
         </Map>
       </View>
@@ -693,10 +771,21 @@ export function MapScreen() {
       <View
         style={[styles.topWrapper, {top: insets.top + EDGE}]}
         pointerEvents="box-none">
-        <SearchBar onSelect={handleSearchSelect} onSelectAddress={handleSelectAddress} />
-        <View onLayout={handleChipRowLayout}>
-          <LayerToggle visibility={visibility} onToggle={toggleLayer} />
-        </View>
+        {/* Takes the search bar's place: at the top, the keyboard never covers it. */}
+        <BusTimes
+          visible={busTimesOpen}
+          onClose={() => setBusTimesOpen(false)}
+          onShowStop={handleShowBusStop}
+          onAnswer={handleBusAnswer}
+        />
+        {busTimesOpen ? null : (
+          <>
+            <SearchBar onSelect={handleSearchSelect} onSelectAddress={handleSelectAddress} />
+            <View onLayout={handleChipRowLayout}>
+              <LayerToggle visibility={visibility} onToggle={toggleLayer} />
+            </View>
+          </>
+        )}
         {hints.map(hint => (
           <View key={hint} style={styles.hint}>
             <Text style={styles.hintText}>{hint}</Text>
@@ -721,6 +810,15 @@ export function MapScreen() {
         <View
           style={[styles.locateWrapper, {bottom: insets.bottom + 56}]}
           pointerEvents="box-none">
+          {busTimesOpen ? null : (
+            <Pressable
+              onPress={openBusTimes}
+              style={styles.busButton}
+              accessibilityRole="button"
+              accessibilityLabel="Bus times">
+              <Text style={styles.busButtonText}>🚌 Bus times</Text>
+            </Pressable>
+          )}
           <LocateButton
             mode={recenterMode}
             onLocated={handleLocated}
@@ -753,6 +851,27 @@ export function MapScreen() {
       ) : null}
     </View>
   );
+}
+
+/** One line on what the moving markers are, or why there are none. */
+function liveHints(
+  routes: readonly string[],
+  {data, isError}: {data?: {vehicles: readonly unknown[]}; isError: boolean},
+  one: string,
+  many: string,
+): string[] {
+  if (routes.length === 0) {
+    return [];
+  }
+  if (isError) {
+    return [`Live ${many} are unavailable right now`];
+  }
+  if (!data) {
+    return [];
+  }
+  const count = data.vehicles.length;
+  const names = routes.join(', ');
+  return [count === 0 ? `No ${names} ${many} running right now` : `${count} live ${count === 1 ? one : many} · ${names}`];
 }
 
 /**
@@ -804,7 +923,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
   },
   hintText: {fontSize: 12, color: '#ffffff', fontWeight: '500'},
-  locateWrapper: {position: 'absolute', right: EDGE},
+  locateWrapper: {position: 'absolute', right: EDGE, alignItems: 'flex-end', gap: 10},
+  busButton: {
+    backgroundColor: '#ffffff',
+    borderRadius: 22,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: {width: 0, height: 2},
+    elevation: 4,
+  },
+  busButtonText: {fontSize: 15, fontWeight: '600', color: '#111827'},
   attributionWrapper: {position: 'absolute', left: EDGE, right: 56},
   cardWrapper: {
     position: 'absolute',

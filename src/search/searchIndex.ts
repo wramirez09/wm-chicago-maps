@@ -19,6 +19,7 @@ import type {
 import type {LiveDetail} from '../components/SelectionDetails';
 import {LAYER_ACCENT, type LayerKey} from '../config/layers';
 import {MAX_ZOOM, MIN_ZOOM} from '../config/map';
+import {type Tracked, trackTrains} from '../lib/tracking';
 import {buildStreet, findCrossings, type Street} from './intersections';
 
 /** Whatever collections have loaded; a missing one just contributes nothing. */
@@ -51,6 +52,8 @@ export type SearchResult = {
   zoom: number;
   /** What the card should load, so a result opens the same card a tap does. */
   live?: LiveDetail;
+  /** Trains to show moving on the map while the result is open. */
+  tracked?: Tracked;
 };
 
 /**
@@ -235,6 +238,7 @@ function buildEntries(sources: SearchSources): Entry[] {
         live: properties.stopId
           ? {kind: 'arrivals', stop: properties.stopId, mode: 'rail'}
           : undefined,
+        tracked: trackTrains(properties.lines),
         layer: 'transit',
         center: [geometry.coordinates[0], geometry.coordinates[1]],
         zoom: 15,
@@ -251,6 +255,7 @@ function buildEntries(sources: SearchSources): Entry[] {
         id: `transit-line:${group.key}`,
         title: `${group.key} Line`,
         subtitle: 'CTA rail line',
+        tracked: trackTrains(group.key),
         kind: 'transit-line',
         layer: 'transit',
         center: group.center,

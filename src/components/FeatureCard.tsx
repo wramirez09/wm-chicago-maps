@@ -1,6 +1,7 @@
 import React from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 
+import type {Tracked} from '../lib/tracking';
 import {type LiveDetail, SelectionDetails} from './SelectionDetails';
 
 /** Whatever the user last tapped on the map, flattened for display. */
@@ -15,6 +16,8 @@ export type MapSelection = {
   coordinates?: [number, number];
   /** Which live feed to load for this feature, if any. */
   live?: LiveDetail;
+  /** Buses or trains to show moving on the map while this is open. */
+  tracked?: Tracked;
 };
 
 type Props = {

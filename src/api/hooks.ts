@@ -24,11 +24,14 @@ import {
   TransitStationCollection,
 } from '@wm/shared';
 import {type QueryClient, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useEffect, useState} from 'react';
+import {AppState} from 'react-native';
 import type {z} from 'zod';
 
 import {ApiError, apiFetch, apiRequest, type RawResponse} from './client';
 import {fetchGeocode, GEOCODE_MIN_LENGTH} from './geocode';
 import {PERSIST_MAX_AGE, STALE} from './queryClient';
+import {type VehicleMode, Vehicles} from './vehicles';
 import {cacheStorage} from './storage';
 
 /** [west, south, east, north] */
@@ -46,6 +49,7 @@ export const apiKeys = {
   area: (slug: string) => ['areas', slug] as const,
   divvy: () => ['divvy'] as const,
   arrivals: (stop: string, mode: ArrivalsMode) => ['arrivals', mode ?? 'rail', stop] as const,
+  vehicles: (mode: VehicleMode, routes: readonly string[]) => ['vehicles', mode, routes] as const,
   events: (bbox: Bbox | null) => ['events', bbox] as const,
   geocode: (query: string) => ['geocode', query] as const,
 };
@@ -234,6 +238,38 @@ export function useArrivals(stop: string | null, mode: ArrivalsMode = 'rail', op
     refetchInterval: STALE.arrivals,
     enabled: (options.enabled ?? true) && Boolean(stop),
   });
+}
+
+/**
+ * Live positions of every bus or train on some routes. Polled, so it runs only
+ * while there are routes to follow and the app is on screen.
+ */
+export function useVehicles(mode: VehicleMode, routes: readonly string[]) {
+  const foreground = useForeground();
+  return useQuery({
+    queryKey: apiKeys.vehicles(mode, routes),
+    queryFn: ({signal}) =>
+      apiRequest('/v1/transit/vehicles', Vehicles, {
+        query: {mode, routes: routes.join(',')},
+        signal,
+      }),
+    staleTime: STALE.vehicles,
+    refetchInterval: STALE.vehicles,
+    enabled: foreground && routes.length > 0,
+    // The next poll is the retry.
+    retry: false,
+  });
+}
+
+function useForeground(): boolean {
+  const [active, setActive] = useState(AppState.currentState !== 'background');
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state =>
+      setActive(state !== 'background'),
+    );
+    return () => subscription.remove();
+  }, []);
+  return active;
 }
 
 /**
