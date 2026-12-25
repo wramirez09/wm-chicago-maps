@@ -125,9 +125,7 @@ describe('SelectionDetails arrivals', () => {
     await cleanup();
   });
 
-  // Rail and bus answer 502 until the CTA tracker keys are set as Fly secrets,
-  // so this is the path every arrivals tap takes today. It must degrade to a
-  // note on the card, not throw.
+  // A 502 from the tracker must degrade to a note on the card, not throw.
   it('degrades to a note when the upstream tracker refuses', async () => {
     const {texts, cleanup} = await render(
       {kind: 'arrivals', stop: '40850', mode: 'rail'},

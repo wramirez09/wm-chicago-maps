@@ -79,6 +79,15 @@ describe('401 handling in the client', () => {
     restore();
   });
 
+  it.each([403, 404, 429])('keeps the session when the refresh answers %i', async status => {
+    setTokens(PAIR);
+    const {restore} = mockFetch([UNAUTHORIZED, {status, body: {message: 'nope'}}]);
+
+    await expect(apiFetch('/v1/me')).rejects.toMatchObject({statusCode: 401});
+    expect(getRefreshToken()).toBe('refresh-1');
+    restore();
+  });
+
   it('shares one refresh between concurrent 401s, because refresh tokens rotate', async () => {
     setTokens(PAIR);
     const {requests, restore} = mockFetch([

@@ -10,5 +10,6 @@ module.exports = {
   __esModule: true,
   default: {
     API_URL: 'http://api.test',
+    API_CLIENT_KEY: 'test-client-key',
   },
 };

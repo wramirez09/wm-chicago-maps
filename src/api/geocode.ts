@@ -42,12 +42,12 @@ export async function fetchGeocode(
     });
     return collection.features.map(toResult);
   } catch (error) {
-    // 404 (endpoint not deployed yet), 5xx (geocoder down) and no network all
+    // 404 (endpoint not deployed yet), 403 (API key), 5xx (geocoder down) and no network all
     // mean the same thing to someone typing: addresses are unavailable, while
     // the local index keeps working. The raw text would mean nothing to them.
     if (
       error instanceof ApiError &&
-      (error.statusCode === 404 || error.statusCode >= 500 || error.statusCode === 0)
+      ([0, 403, 404].includes(error.statusCode) || error.statusCode >= 500)
     ) {
       throw new ApiError(error.statusCode, 'Address search is unavailable right now.', error.url);
     }

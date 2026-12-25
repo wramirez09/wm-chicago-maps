@@ -9,7 +9,7 @@
 import {ErrorResponse, TokenPair} from '@wm/shared';
 import type {z} from 'zod';
 
-import {API_URL, COLD_START_TIMEOUT_MS, REQUEST_TIMEOUT_MS} from './config';
+import {API_CLIENT_KEY, API_URL, COLD_START_TIMEOUT_MS, REQUEST_TIMEOUT_MS} from './config';
 import {clearTokens, getAccessToken, getRefreshToken, setTokens} from './tokens';
 
 export class ApiError extends Error {
@@ -115,10 +115,12 @@ async function performRefresh(): Promise<boolean> {
     setTokens(TokenPair.parse(json));
     return true;
   } catch (error) {
-    // A 4xx means the refresh token is revoked, expired or unknown: the
-    // session is over, so drop it. A network failure or 5xx is transient;
-    // keep the tokens so a later request can try again.
-    if (error instanceof ApiError && error.statusCode >= 400 && error.statusCode < 500) {
+    // 401 (revoked, expired, unknown) or 400 (malformed) is a verdict on the
+    // refresh token: the session is over, so drop it. Anything else says
+    // nothing about the token: a 403 is the API key, a 404 a route that is not
+    // deployed, a 429 throttling, and a 5xx or network failure is transient.
+    // Keep the tokens so a later request can try again.
+    if (error instanceof ApiError && (error.statusCode === 401 || error.statusCode === 400)) {
       clearTokens();
     }
     return false;
@@ -128,9 +130,8 @@ async function performRefresh(): Promise<boolean> {
 /**
  * False until a request has come back from the API, whatever it answered.
  *
- * The backend's machines suspend when idle, so the first call of a session may
- * be waking them; see COLD_START_TIMEOUT_MS. Any response at all — including an
- * error status — proves they are awake, so only a total failure to reach the
+ * The first call of a session may hit a cold start; see COLD_START_TIMEOUT_MS.
+ * Any response at all — including an error status — proves the API is up, so only a total failure to reach the
  * API leaves the longer budget in place for the next attempt.
  */
 let apiIsAwake = false;
@@ -150,6 +151,9 @@ async function send(path: string, options: RequestOptions): Promise<RawResponse>
   options.signal?.addEventListener('abort', onCallerAbort);
 
   const headers: Record<string, string> = {Accept: 'application/json'};
+  if (API_CLIENT_KEY) {
+    headers['x-api-key'] = API_CLIENT_KEY;
+  }
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
@@ -202,7 +206,8 @@ async function send(path: string, options: RequestOptions): Promise<RawResponse>
   }
 
   // The backend's error shape is {statusCode, error, message}. Anything else
-  // (a proxy's HTML page, a crash) still becomes an ApiError with the status.
+  // (API Gateway's bare {message: 'Not Found'} for a route that does not exist,
+  // a proxy's page) still becomes an ApiError with the status.
   const parsed = ErrorResponse.safeParse(json);
   throw new ApiError(
     response.status,

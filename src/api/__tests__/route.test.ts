@@ -37,7 +37,17 @@ describe('fetchWalkingRoute', () => {
     restore();
   });
 
-  it("keeps the backend's message for a 4xx", async () => {
+  it.each([403, 404])('reports directions as unavailable on a %i', async status => {
+    const {restore} = mockFetch([{status, body: {message: 'Not Found'}}]);
+
+    await expect(fetchWalkingRoute([-87.63, 41.88], [-87.65, 41.95])).rejects.toMatchObject({
+      statusCode: status,
+      message: 'Directions are unavailable right now.',
+    });
+    restore();
+  });
+
+  it("keeps the backend's message for a 400", async () => {
     const {restore} = mockFetch([
       {status: 400, body: {statusCode: 400, error: 'Bad Request', message: 'from is outside Chicago'}},
     ]);

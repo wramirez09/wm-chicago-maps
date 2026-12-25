@@ -24,8 +24,12 @@ export async function fetchWalkingRoute(
   } catch (error) {
     // A 5xx means the routing service is down or unconfigured, e.g. the local
     // backend answers `502 valhalla unavailable`. That text means nothing to
-    // someone asking for directions; a 4xx message (a bad point) is kept.
-    if (error instanceof ApiError && (error.statusCode >= 500 || error.statusCode === 0)) {
+    // someone asking for directions. Nor does a 404 (route not deployed yet) or
+    // a 403 (API key). A 400 message (a bad point) is kept.
+    if (
+      error instanceof ApiError &&
+      ([0, 403, 404].includes(error.statusCode) || error.statusCode >= 500)
+    ) {
       throw new ApiError(error.statusCode, 'Directions are unavailable right now.', error.url);
     }
     throw error;

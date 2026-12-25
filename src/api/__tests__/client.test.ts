@@ -29,6 +29,18 @@ describe('apiFetch', () => {
     restore();
   });
 
+  it('sends the client key on every request, signed in, anonymous or neither', async () => {
+    const {header, restore} = mockFetch([{body: {}}]);
+
+    await apiFetch('/v1/layers');
+    authStorage.set('accessToken', 'token-123');
+    await apiFetch('/v1/me');
+    await apiFetch('/v1/auth/refresh', {method: 'POST', anonymous: true});
+
+    expect([0, 1, 2].map(i => header(i, 'x-api-key'))).toEqual(Array(3).fill('test-client-key'));
+    restore();
+  });
+
   it('sends no Authorization header when signed out or anonymous', async () => {
     const {header, restore} = mockFetch([{body: {}}, {body: {}}]);
 
@@ -50,6 +62,18 @@ describe('apiFetch', () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({statusCode: 404, message: 'Place not found'});
+    restore();
+  });
+
+  // API Gateway answers this for a route that does not exist; it is not the
+  // backend's ErrorResponse shape.
+  it("produces an ApiError for API Gateway's bare 404", async () => {
+    const {restore} = mockFetch([{status: 404, body: {message: 'Not Found'}}]);
+
+    const error = await apiFetch('/v1/areas').catch(e => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.statusCode).toBe(404);
     restore();
   });
 
@@ -100,9 +124,9 @@ describe('apiRequest', () => {
 });
 
 /**
- * Fly suspends the backend's machines when idle, so the request that wakes them
- * can take far longer than a warm one. Timing that out on the usual budget
- * would report the API as unreachable while it was merely booting.
+ * The first request after an idle spell can take far longer than a warm one.
+ * Timing that out on the usual budget would report the API as unreachable
+ * while it was merely starting.
  */
 describe('cold start', () => {
   /** A fetch that never settles, so only the abort timer can end the request. */

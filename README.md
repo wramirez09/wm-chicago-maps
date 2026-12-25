@@ -32,12 +32,12 @@ npm install
 (cd ios && bundle install && bundle exec pod install)
 ```
 
-That is enough to run: the app ships pointing at the deployed backend,
-`https://chicago-api.fly.dev`, and needs no API key of its own — every upstream
-credential lives on the server.
+Then copy `.env.example` to `.env` and set `API_CLIENT_KEY`. The app points at
+the deployed backend, `https://gd82qob484.execute-api.us-east-1.amazonaws.com`,
+which answers `403` without that key. The key ships in the app bundle, so it is
+public; every upstream credential lives on the server.
 
-To run against a backend on your own machine instead, copy `.env.example` to
-`.env` and set `API_URL` (`http://localhost:3000` for the iOS simulator,
+To run against a backend on your own machine instead, set `API_URL` (`http://localhost:3000` for the iOS simulator,
 `http://10.0.2.2:3000` for the Android emulator, and your Mac's LAN IP for a
 physical device, where `localhost` means the phone). `react-native-config`
 inlines it at **native build** time, so changing it needs
@@ -193,7 +193,8 @@ unreachable geocoder degrades to the local index rather than an error.
 
 `src/api/client.ts` is the only thing in the app that makes HTTP requests. It
 prefixes `API_URL`, times out after 10 s (30 s for the first request of a
-session, which may be waking Fly's suspended machines), validates every
+session, which may hit a cold start), sends `API_CLIENT_KEY` as `x-api-key`,
+validates every
 response with the
 backend's zod schemas (`schema.parse`, so contract drift fails loudly instead
 of rendering undefined fields), sends the Bearer token when signed in, and
@@ -226,13 +227,14 @@ without that every Divvy refresh would re-serialise it.
 
 ### Not available yet
 
-These were removed when the app moved onto the API, because they called
-third parties directly and the API has no equivalent yet. Each comes back when
-its endpoint exists.
+The API has no endpoint for these yet. The app already calls the ones in the
+first two rows, and they start working when the endpoint exists.
 
 | Feature | Needs |
 | --- | --- |
-| Live arrivals | `CTA_TRAIN_KEY` / `CTA_BUS_KEY` set as Fly secrets — until then rail and bus arrivals answer `502` and the card says so. Stop ids are on the features, so nothing else is missing |
+| Bus routes, Metra layers, Divvy, areas, events | Their endpoints on the AWS backend, which answer `404` until then |
+| Address search, directions | `/v1/geocode` and `/v1/route` on the AWS backend |
+| Sign-in, vouching, submissions | `/v1/auth/*` and `/v1/me` on the AWS backend |
 | Metra arrivals | Metra support in the backend (`/v1/transit/arrivals?mode=metra` answers `400`, "not implemented yet") |
 | Weather chip | A weather endpoint |
 | Parks, wards layers | Boundary layers |

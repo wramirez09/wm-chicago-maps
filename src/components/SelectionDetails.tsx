@@ -74,12 +74,11 @@ const MAX_ARRIVALS = 4;
  * What to say when a stop cannot answer.
  *
  * Every one of these is reachable today, and none of them is the user's
- * problem, so all three read as a missing feed rather than a failure:
+ * problem, so all of them read as a missing feed rather than a failure:
  *
  *   400  the mode has no live feed at all — Metra arrivals are not built yet.
  *        Permanent for now, so it is worded as a gap, not a hiccup.
- *   502  the backend reached the tracker and it refused. This is what rail and
- *        bus return until the CTA keys are set as Fly secrets.
+ *   502  the backend reached the tracker and it refused.
  *   0    no network, which the rest of the card already survives.
  */
 function arrivalsNote(error: unknown, mode: 'rail' | 'bus' | 'metra'): string {
