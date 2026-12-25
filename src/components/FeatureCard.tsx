@@ -3,6 +3,8 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 
 import type {Tracked} from '../lib/tracking';
 import {type LiveDetail, SelectionDetails} from './SelectionDetails';
+import {themed, useTheme} from '../theme/ThemeContext';
+import {themeAccent} from '../theme/palettes';
 
 /** Whatever the user last tapped on the map, flattened for display. */
 export type MapSelection = {
@@ -28,9 +30,12 @@ type Props = {
 };
 
 export function FeatureCard({selection, onDismiss, footer}: Props) {
+  const styles = useStyles();
+  const {name} = useTheme();
+  const swatch = {backgroundColor: themeAccent(name, selection.accent)};
   return (
     <View style={styles.card}>
-      <View style={[styles.swatch, {backgroundColor: selection.accent}]} />
+      <View style={[styles.swatch, swatch]} />
       <View style={styles.text}>
         <Text style={styles.name}>{selection.title}</Text>
         {selection.subtitle ? (
@@ -55,27 +60,29 @@ export function FeatureCard({selection, onDismiss, footer}: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    flexDirection: 'row',
-    // Top-aligned now that the card can grow; centred looked wrong once live
-    // details pushed it to several lines.
-    alignItems: 'flex-start',
-    gap: 12,
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    shadowOffset: {width: 0, height: 4},
-    elevation: 6,
-  },
-  swatch: {width: 6, alignSelf: 'stretch', borderRadius: 3},
-  text: {flex: 1},
-  name: {fontSize: 17, fontWeight: '600', color: '#111827'},
-  subtitle: {marginTop: 2, fontSize: 14, color: '#6b7280'},
-  detail: {marginTop: 4, fontSize: 13, color: '#374151'},
-  dismiss: {fontSize: 18, color: '#9ca3af', paddingHorizontal: 4},
-});
+const useStyles = themed(colors =>
+  StyleSheet.create({
+    card: {
+      flexDirection: 'row',
+      // Top-aligned now that the card can grow; centred looked wrong once live
+      // details pushed it to several lines.
+      alignItems: 'flex-start',
+      gap: 12,
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      shadowColor: colors.shadow,
+      shadowOpacity: 0.18,
+      shadowRadius: 12,
+      shadowOffset: {width: 0, height: 4},
+      elevation: 6,
+    },
+    swatch: {width: 6, alignSelf: 'stretch', borderRadius: 3},
+    text: {flex: 1},
+    name: {fontSize: 17, fontWeight: '600', color: colors.text},
+    subtitle: {marginTop: 2, fontSize: 14, color: colors.muted},
+    detail: {marginTop: 4, fontSize: 13, color: colors.textBody},
+    dismiss: {fontSize: 18, color: colors.faint, paddingHorizontal: 4},
+  }),
+);

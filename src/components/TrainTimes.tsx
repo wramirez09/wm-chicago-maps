@@ -20,7 +20,9 @@ import {
   type Station,
   type TrainGroup,
 } from '../lib/stations';
-import { timesStyles } from './timesStyles';
+import {useTimesStyles} from './timesStyles';
+import {themed, useTheme} from '../theme/ThemeContext';
+import {lineColor} from '../theme/palettes';
 
 export type TrainAnswer = { station: Station; lines: string[] };
 
@@ -46,6 +48,9 @@ export function TrainTimes({
   onShowStation,
   onAnswer,
 }: Props) {
+  const styles = useStyles();
+  const timesStyles = useTimesStyles();
+  const {name: theme, colors} = useTheme();
   const [typed, setTyped] = useState('');
   const [station, setStation] = useState<Station | null>(null);
   const [miles, setMiles] = useState<number | null>(null);
@@ -145,7 +150,8 @@ export function TrainTimes({
           setTyped(text);
         }}
         placeholder="Near me, or a station like Belmont"
-        placeholderTextColor="#6b7280"
+        placeholderTextColor={colors.muted}
+        keyboardAppearance={theme === 'neon' ? 'dark' : 'default'}
         accessibilityLabel="Station. Leave empty for the closest one"
         autoCapitalize="words"
         autoCorrect={false}
@@ -213,7 +219,7 @@ export function TrainTimes({
           accessibilityState={{ disabled: locating, busy: locating }}
         >
           {locating ? (
-            <ActivityIndicator size="small" color="#ffffff" />
+            <ActivityIndicator size="small" color={colors.onPrimary} />
           ) : (
             <Text style={timesStyles.buttonText}>Get train times</Text>
           )}
@@ -258,6 +264,9 @@ function Trains({
   failed: boolean;
   line?: string;
 }) {
+  const styles = useStyles();
+  const timesStyles = useTimesStyles();
+  const {colors} = useTheme();
   if (failed) {
     return (
       <Text style={timesStyles.error}>
@@ -267,7 +276,7 @@ function Trains({
   }
   if (!groups) {
     return (
-      <ActivityIndicator style={styles.loading} size="small" color="#9ca3af" />
+      <ActivityIndicator style={styles.loading} size="small" color={colors.faint} />
     );
   }
   if (groups.length === 0) {
@@ -316,41 +325,46 @@ function Trains({
 }
 
 function LineDot({ line }: { line: string }) {
-  const color = (CTA_LINE_COLORS as Record<string, string>)[line] ?? '#6b7280';
+  const styles = useStyles();
+  const {name, colors} = useTheme();
+  const official = (CTA_LINE_COLORS as Record<string, string>)[line];
+  const color = official ? lineColor(name, official) : colors.muted;
   return <View style={[styles.dot, { backgroundColor: color }]} />;
 }
 
-const styles = StyleSheet.create({
-  suggestion: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    paddingVertical: 7,
-    paddingHorizontal: 4,
-  },
-  suggestionText: { flexShrink: 1, fontSize: 15, color: '#111827' },
-  dots: { flexDirection: 'row', gap: 4 },
-  dot: { width: 12, height: 12, borderRadius: 6 },
-  lines: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  lineChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: 14,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    backgroundColor: '#f3f4f6',
-  },
-  loading: { alignSelf: 'flex-start', marginVertical: 8 },
-  list: { maxHeight: 210 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 5,
-  },
-  rowText: { flex: 1 },
-  later: { fontSize: 13, color: '#6b7280' },
-  next: { fontSize: 19, fontWeight: '700', color: '#0b7285' },
-});
+const useStyles = themed(colors =>
+  StyleSheet.create({
+    suggestion: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      paddingVertical: 7,
+      paddingHorizontal: 4,
+    },
+    suggestionText: { flexShrink: 1, fontSize: 15, color: colors.text },
+    dots: { flexDirection: 'row', gap: 4 },
+    dot: { width: 12, height: 12, borderRadius: 6 },
+    lines: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    lineChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      borderRadius: 14,
+      paddingVertical: 6,
+      paddingHorizontal: 10,
+      backgroundColor: colors.sunken,
+    },
+    loading: { alignSelf: 'flex-start', marginVertical: 8 },
+    list: { maxHeight: 210 },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 5,
+    },
+    rowText: { flex: 1 },
+    later: { fontSize: 13, color: colors.muted },
+    next: { fontSize: 19, fontWeight: '700', color: colors.times },
+  }),
+);

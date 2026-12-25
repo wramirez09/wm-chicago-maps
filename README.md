@@ -7,6 +7,7 @@ A bare React Native app (no Expo) rendering a MapLibre map of Chicago.
   "Liberty", with its 3D buildings — a full
   OpenMapTiles/OSM basemap with street, highway and place detail. Free, no API
   key. See [Swapping the basemap](#swapping-the-basemap).
+- **Themes:** the cartoon day map, or a neon night one, from the 🌙 button.
 - **Data:** every overlay, place and live feed comes from
   [wm-chicago-maps-backend](https://github.com/wramirez09/wm-chicago-maps-backend).
   The app calls exactly one host — the API — plus OpenFreeMap for basemap
@@ -97,9 +98,11 @@ Note: this project uses **npm** (`package-lock.json`), not yarn or pnpm.
 | `src/api/schema/` | **Vendored** `@wm/shared` — the backend's zod contract; do not edit |
 | `src/api/types.ts` | TypeScript types inferred from the contract |
 | `src/config/map.ts` | Style URL, fontstacks, label anchor, zoom limits |
+| `src/theme/` | Day and neon night: every colour that changes, the current theme (remembered in MMKV), and `themed()` for stylesheets |
 | `src/config/layers.ts` | Layer keys, accent colours, labels, focus zooms |
 | `src/components/MapScreen.tsx` | Map, camera, overlay wiring, tap handling |
 | `src/components/overlays/` | One component per layer (source + style layers) |
+| `src/components/ThemeButton.tsx` | Switches between day and neon night |
 | `src/components/LayerToggle.tsx` | Chips that show/hide each overlay |
 | `src/components/SearchBar.tsx` | Search field + results list |
 | `src/components/FeatureCard.tsx` | Bottom card shown when a feature is tapped |
@@ -265,15 +268,16 @@ Client tests mock `fetch`; nothing in the suite touches the network.
 
 ## Swapping the basemap
 
-`MAP_STYLE` in `src/config/map.ts` is `src/config/cartoonStyle.json`, generated
-from OpenFreeMap Liberty. To change its colours or road widths, or to pick up
+`MAP_STYLES` in `src/config/map.ts` holds one basemap per theme, both generated
+from OpenFreeMap Liberty: `cartoonStyle.json` by day and `neonStyle.json` by
+night. To change their colours or road widths, or to pick up
 Liberty updates, edit and rerun the script rather than the JSON:
 
 ```sh
-node scripts/build-cartoon-style.mjs
+node scripts/build-map-styles.mjs
 ```
 
-`MAP_STYLE` also accepts a style URL, so
+Each also accepts a style URL, so
 `https://tiles.openfreemap.org/styles/liberty` restores the original look. To use
 another provider (MapTiler, Stadia, a self-hosted Protomaps basemap), two other
 constants in that file have to move with it:

@@ -8,6 +8,7 @@ import {
   LAYER_SOURCES,
   type LayerVisibility,
 } from '../config/layers';
+import {themed} from '../theme/ThemeContext';
 
 type Props = {visibility: LayerVisibility};
 
@@ -26,6 +27,7 @@ type Props = {visibility: LayerVisibility};
  * an attribution for data that is not being shown is noise.
  */
 export function LayerAttribution({visibility}: Props) {
+  const styles = useStyles();
   const index = useLayers();
   const [expanded, setExpanded] = useState(false);
 
@@ -100,16 +102,18 @@ function summarize(credits: {attribution: string}[]): string {
   return `Data: ${credits.length} sources — tap for credits`;
 }
 
-const styles = StyleSheet.create({
-  wrapper: {
-    alignSelf: 'flex-start',
-    maxWidth: '78%',
-    backgroundColor: 'rgba(255,255,255,0.88)',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  list: {gap: 4},
-  text: {fontSize: 10, lineHeight: 14, color: '#4b5563'},
-  label: {fontWeight: '700', color: '#374151'},
-});
+const useStyles = themed(colors =>
+  StyleSheet.create({
+    wrapper: {
+      alignSelf: 'flex-start',
+      maxWidth: '78%',
+      backgroundColor: colors.surfaceFaint,
+      borderRadius: 6,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+    },
+    list: {gap: 4},
+    text: {fontSize: 10, lineHeight: 14, color: colors.textSoft},
+    label: {fontWeight: '700', color: colors.textBody},
+  }),
+);

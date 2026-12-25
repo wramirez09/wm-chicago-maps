@@ -3,13 +3,13 @@ import {
   FONT_REGULAR,
   LABEL_ANCHOR_LAYER_ID,
   MAP_IMAGES,
-  MAP_STYLE,
+  MAP_STYLES,
 } from '../map';
 
-const {layers} = MAP_STYLE;
-const indexOf = (id: string) => layers.findIndex(layer => layer.id === id);
+describe.each(['day', 'neon'] as const)('%s basemap style', theme => {
+  const {layers} = MAP_STYLES[theme];
+  const indexOf = (id: string) => layers.findIndex(layer => layer.id === id);
 
-describe('cartoon basemap style', () => {
   it('has unique layer ids', () => {
     expect(new Set(layers.map(layer => layer.id)).size).toBe(layers.length);
   });
@@ -25,7 +25,7 @@ describe('cartoon basemap style', () => {
 
   it('bundles the wave image, drawn over a flat water fill', () => {
     const waves = layers[indexOf('water_waves')];
-    expect(waves.paint).toEqual({'fill-pattern': 'cartoon-waves'});
+    expect(waves.paint).toMatchObject({'fill-pattern': 'cartoon-waves'});
     expect(MAP_IMAGES).toHaveProperty('cartoon-waves');
     expect(indexOf('water')).toBe(indexOf('water_waves') - 1);
   });
@@ -39,4 +39,9 @@ describe('cartoon basemap style', () => {
       }
     }
   });
+});
+
+it('gives both basemaps the same layers in the same order', () => {
+  const ids = (theme: 'day' | 'neon') => MAP_STYLES[theme].layers.map(layer => layer.id);
+  expect(ids('neon')).toEqual(ids('day'));
 });

@@ -4,8 +4,9 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 import type {BusStopPlace, NextBusResult, RouteDirections} from '../api/nextBus';
 import type {Station} from '../lib/stations';
 import {BusTimes} from './BusTimes';
-import {timesStyles} from './timesStyles';
+import {useTimesStyles} from './timesStyles';
 import {type TrainAnswer, TrainTimes} from './TrainTimes';
+import {themed} from '../theme/ThemeContext';
 
 export type TimesMode = 'bus' | 'train';
 
@@ -29,6 +30,8 @@ const TABS: {mode: TimesMode; label: string}[] = [
 
 /** Bus and train times in one card. Each keeps its answer while the other shows. */
 export function TimesPanel(props: Props) {
+  const styles = useStyles();
+  const timesStyles = useTimesStyles();
   const {visible, mode} = props;
   const questions = (
     <>
@@ -83,30 +86,32 @@ export function TimesPanel(props: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  hidden: {display: 'none'},
-  panel: {
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    padding: 14,
-    gap: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    shadowOffset: {width: 0, height: 4},
-    elevation: 6,
-  },
-  header: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
-  tabs: {flexDirection: 'row', backgroundColor: '#f3f4f6', borderRadius: 10, padding: 3},
-  tab: {paddingVertical: 7, paddingHorizontal: 18, borderRadius: 8},
-  tabActive: {
-    backgroundColor: '#ffffff',
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 3,
-    shadowOffset: {width: 0, height: 1},
-    elevation: 2,
-  },
-  tabTextActive: {color: '#111827', fontWeight: '600'},
-  close: {fontSize: 18, color: '#6b7280', paddingHorizontal: 4},
-});
+const useStyles = themed(colors =>
+  StyleSheet.create({
+    hidden: {display: 'none'},
+    panel: {
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      padding: 14,
+      gap: 10,
+      shadowColor: colors.shadow,
+      shadowOpacity: 0.18,
+      shadowRadius: 12,
+      shadowOffset: {width: 0, height: 4},
+      elevation: 6,
+    },
+    header: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
+    tabs: {flexDirection: 'row', backgroundColor: colors.sunken, borderRadius: 10, padding: 3},
+    tab: {paddingVertical: 7, paddingHorizontal: 18, borderRadius: 8},
+    tabActive: {
+      backgroundColor: colors.tabActive,
+      shadowColor: colors.shadow,
+      shadowOpacity: 0.12,
+      shadowRadius: 3,
+      shadowOffset: {width: 0, height: 1},
+      elevation: 2,
+    },
+    tabTextActive: {color: colors.text, fontWeight: '600'},
+    close: {fontSize: 18, color: colors.muted, paddingHorizontal: 4},
+  }),
+);

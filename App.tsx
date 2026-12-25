@@ -6,6 +6,7 @@ import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {MapScreen} from './src/components/MapScreen';
 import {createQueryClient, persistOptions} from './src/api/queryClient';
 import {initObservability} from './src/lib/observability';
+import {ThemeProvider, useTheme} from './src/theme/ThemeContext';
 
 function App() {
   // One client for the app's lifetime. Created in state rather than at module
@@ -22,13 +23,20 @@ function App() {
     // cached overlays immediately — including when the API is unreachable.
     <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
       <SafeAreaProvider>
-        <StatusBar barStyle="dark-content" />
-        <View style={styles.root}>
-          <MapScreen />
-        </View>
+        <ThemeProvider>
+          <ThemedStatusBar />
+          <View style={styles.root}>
+            <MapScreen />
+          </View>
+        </ThemeProvider>
       </SafeAreaProvider>
     </PersistQueryClientProvider>
   );
+}
+
+function ThemedStatusBar() {
+  const {name} = useTheme();
+  return <StatusBar barStyle={name === 'neon' ? 'light-content' : 'dark-content'} />;
 }
 
 export default App;

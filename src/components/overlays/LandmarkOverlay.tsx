@@ -1,11 +1,11 @@
 import {GeoJSONSource, Layer} from '@maplibre/maplibre-react-native';
 import React from 'react';
 
-import {LAYER_ACCENT} from '../../config/layers';
 import {FONT_REGULAR} from '../../config/map';
 import type {PlaceCollection} from '@wm/shared';
 
 import {EMPTY_COLLECTION} from '../../lib/geo';
+import {useTheme} from '../../theme/ThemeContext';
 import type {OverlayPressHandler} from './types';
 
 const SOURCE_ID = 'landmarks';
@@ -22,6 +22,7 @@ type Props = {
  * while loading, like the other API-backed overlays.
  */
 export function LandmarkOverlay({visible, data, onPress}: Props) {
+  const {colors, accent} = useTheme();
   if (!visible) {
     return null;
   }
@@ -36,9 +37,9 @@ export function LandmarkOverlay({visible, data, onPress}: Props) {
         source={SOURCE_ID}
         paint={{
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 5, 15, 11],
-          'circle-color': LAYER_ACCENT.landmarks,
+          'circle-color': accent.landmarks,
           'circle-stroke-width': 2,
-          'circle-stroke-color': '#ffffff',
+          'circle-stroke-color': colors.pinRing,
         }}
       />
       <Layer
@@ -55,8 +56,8 @@ export function LandmarkOverlay({visible, data, onPress}: Props) {
           'text-allow-overlap': false,
         }}
         paint={{
-          'text-color': '#1f2937',
-          'text-halo-color': '#ffffff',
+          'text-color': colors.landmarkLabel,
+          'text-halo-color': colors.halo,
           'text-halo-width': 1.4,
         }}
       />

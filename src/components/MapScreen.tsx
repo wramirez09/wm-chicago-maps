@@ -28,6 +28,7 @@ import {LayerAttribution} from './LayerAttribution';
 import {LayerToggle} from './LayerToggle';
 import {LocateButton} from './LocateButton';
 import {SEARCH_FIELD_HEIGHT, SearchBar} from './SearchBar';
+import {ThemeButton} from './ThemeButton';
 import {type TimesMode, TimesPanel} from './TimesPanel';
 import type {TrainAnswer} from './TrainTimes';
 import {ArterialOverlay} from './overlays/ArterialOverlay';
@@ -52,7 +53,7 @@ import {
   CHICAGO_CENTER,
   CHICAGO_ZOOM,
   MAP_IMAGES,
-  MAP_STYLE,
+  MAP_STYLES,
   MAX_ZOOM,
   MIN_ZOOM,
 } from '../config/map';
@@ -95,6 +96,7 @@ import {type Bounds, boundsOf, fitCamera} from '../lib/fitCamera';
 import {type Station, toStations} from '../lib/stations';
 import {degreesPerPoint, mergeTracked, trackBuses, type Tracked, trackLegs, trackTrains, zoomToNearest} from '../lib/tracking';
 import type {SearchResult} from '../search/searchIndex';
+import {themed, useTheme} from '../theme/ThemeContext';
 
 /**
  * Inset from the screen's left and right edges, shared by every overlay control
@@ -144,6 +146,8 @@ const NO_VEHICLES: VehicleData[] = [];
 type Viewport = {zoom: number; center: [number, number]};
 
 export function MapScreen() {
+  const styles = useStyles();
+  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraRef>(null);
   const [selected, setSelected] = useState<MapSelection | null>(null);
@@ -788,7 +792,7 @@ export function MapScreen() {
         onTouchMove={handleMapTouchMove}>
         <Map
           style={styles.map}
-          mapStyle={MAP_STYLE}
+          mapStyle={MAP_STYLES[theme.name]}
           onPress={handleMapPress}
           onDidFinishLoadingStyle={() => setMapReady(true)}
           onRegionDidChange={handleRegionDidChange}
@@ -1015,6 +1019,7 @@ export function MapScreen() {
               <Text style={styles.busButtonText}>🚌 Bus & train times</Text>
             </Pressable>
           )}
+          <ThemeButton />
           <LocateButton
             mode={recenterMode}
             onLocated={handleLocated}
@@ -1121,41 +1126,43 @@ function sourceLabel(source: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-const styles = StyleSheet.create({
-  container: {flex: 1},
-  map: {flex: 1},
-  topWrapper: {
-    position: 'absolute',
-    left: EDGE,
-    right: EDGE,
-    gap: STACK_GAP,
-  },
-  hint: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#111827',
-    borderRadius: 12,
-    paddingVertical: 6,
-    paddingHorizontal: 11,
-  },
-  hintText: {fontSize: 12, color: '#ffffff', fontWeight: '500'},
-  locateWrapper: {position: 'absolute', right: EDGE, alignItems: 'flex-end', gap: 10},
-  busButton: {
-    backgroundColor: '#ffffff',
-    borderRadius: 22,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    shadowOffset: {width: 0, height: 2},
-    elevation: 4,
-  },
-  busButtonText: {fontSize: 15, fontWeight: '600', color: '#111827'},
-  attributionWrapper: {position: 'absolute', left: EDGE, right: 56},
-  cardWrapper: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 0,
-  },
-});
+const useStyles = themed(colors =>
+  StyleSheet.create({
+    container: {flex: 1},
+    map: {flex: 1, backgroundColor: colors.mapBackground},
+    topWrapper: {
+      position: 'absolute',
+      left: EDGE,
+      right: EDGE,
+      gap: STACK_GAP,
+    },
+    hint: {
+      alignSelf: 'flex-start',
+      backgroundColor: colors.toast,
+      borderRadius: 12,
+      paddingVertical: 6,
+      paddingHorizontal: 11,
+    },
+    hintText: {fontSize: 12, color: colors.onToast, fontWeight: '500'},
+    locateWrapper: {position: 'absolute', right: EDGE, alignItems: 'flex-end', gap: 10},
+    busButton: {
+      backgroundColor: colors.surface,
+      borderRadius: 22,
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+      shadowColor: colors.shadow,
+      shadowOpacity: 0.18,
+      shadowRadius: 8,
+      shadowOffset: {width: 0, height: 2},
+      elevation: 4,
+    },
+    busButtonText: {fontSize: 15, fontWeight: '600', color: colors.text},
+    attributionWrapper: {position: 'absolute', left: EDGE, right: 56},
+    cardWrapper: {
+      position: 'absolute',
+      left: 16,
+      right: 16,
+      bottom: 0,
+    },
+  }),
+);

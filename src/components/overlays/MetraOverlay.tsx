@@ -4,6 +4,9 @@ import React from 'react';
 import {FONT_REGULAR, LABEL_ANCHOR_LAYER_ID} from '../../config/map';
 import type {MetraLineCollection, MetraStationCollection} from '../../api/types';
 import {EMPTY_COLLECTION} from '../../lib/geo';
+import {useTheme} from '../../theme/ThemeContext';
+import {underline} from './glow';
+import {useLineColor} from './useLineColor';
 import type {OverlayPressHandler} from './types';
 
 const LINE_SOURCE_ID = 'metra-lines';
@@ -26,6 +29,8 @@ type Props = {
  * stops they can show from the same zoom as the line itself.
  */
 export function MetraOverlay({visible, lines, stations, onPress}: Props) {
+  const {name, colors, accent} = useTheme();
+  const color = useLineColor(lines);
   if (!visible) {
     return null;
   }
@@ -42,10 +47,7 @@ export function MetraOverlay({visible, lines, stations, onPress}: Props) {
           source={LINE_SOURCE_ID}
           beforeId={LABEL_ANCHOR_LAYER_ID}
           layout={{'line-cap': 'butt', 'line-join': 'round'}}
-          paint={{
-            'line-color': '#ffffff',
-            'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 10, 2.5, 16, 7],
-          }}
+          paint={underline(name, colors.halo, color, [10, 2.5, 16, 7])}
         />
         <Layer
           id="metra-lines-line"
@@ -54,7 +56,7 @@ export function MetraOverlay({visible, lines, stations, onPress}: Props) {
           beforeId={LABEL_ANCHOR_LAYER_ID}
           layout={{'line-cap': 'butt', 'line-join': 'round'}}
           paint={{
-            'line-color': ['get', 'color'],
+            'line-color': color,
             'line-dasharray': [2, 1.5],
             'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 10, 1.2, 16, 4],
           }}
@@ -75,9 +77,9 @@ export function MetraOverlay({visible, lines, stations, onPress}: Props) {
           minzoom={11}
           paint={{
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 16, 6],
-            'circle-color': '#4c1d95',
+            'circle-color': accent.metra,
             'circle-stroke-width': 1.5,
-            'circle-stroke-color': '#ffffff',
+            'circle-stroke-color': colors.pinRing,
           }}
         />
         <Layer
@@ -94,8 +96,8 @@ export function MetraOverlay({visible, lines, stations, onPress}: Props) {
             'text-anchor': 'top',
           }}
           paint={{
-            'text-color': '#4c1d95',
-            'text-halo-color': '#ffffff',
+            'text-color': accent.metra,
+            'text-halo-color': colors.halo,
             'text-halo-width': 1.4,
           }}
         />

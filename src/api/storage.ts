@@ -1,7 +1,7 @@
 /**
  * On-disk key-value stores, backed by MMKV.
  *
- * Two stores on purpose: signing out clears `authStorage` without throwing
+ * Separate stores on purpose: signing out clears `authStorage` without throwing
  * away hundreds of kilobytes of cached layers, and clearing the cache (or a
  * cache-busting schema change) never signs the user out.
  *
@@ -12,6 +12,8 @@ import {createMMKV} from 'react-native-mmkv';
 
 export const authStorage = createMMKV({id: 'wm.auth'});
 export const cacheStorage = createMMKV({id: 'wm.cache'});
+/** Choices the user made on this phone, such as the theme. */
+export const settingsStorage = createMMKV({id: 'wm.settings'});
 
 /**
  * The async key-value shape @tanstack/query-async-storage-persister expects.

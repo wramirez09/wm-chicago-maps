@@ -4,6 +4,9 @@ import React from 'react';
 import {FONT_REGULAR, LABEL_ANCHOR_LAYER_ID} from '../../config/map';
 import type {TransitLineCollection, TransitStationCollection} from '../../api/types';
 import {EMPTY_COLLECTION} from '../../lib/geo';
+import {useTheme} from '../../theme/ThemeContext';
+import {underline} from './glow';
+import {useLineColor} from './useLineColor';
 import type {OverlayPressHandler} from './types';
 
 const LINE_SOURCE_ID = 'transit-lines';
@@ -20,6 +23,8 @@ type Props = {
 
 /** Mounts with empty collections while loading; see ExpresswayOverlay. */
 export function TransitOverlay({visible, lines, stations, onPress}: Props) {
+  const {name, colors} = useTheme();
+  const color = useLineColor(lines);
   if (!visible) {
     return null;
   }
@@ -36,18 +41,7 @@ export function TransitOverlay({visible, lines, stations, onPress}: Props) {
           source={LINE_SOURCE_ID}
           beforeId={LABEL_ANCHOR_LAYER_ID}
           layout={{'line-cap': 'round', 'line-join': 'round'}}
-          paint={{
-            'line-color': '#ffffff',
-            'line-width': [
-              'interpolate',
-              ['exponential', 1.5],
-              ['zoom'],
-              10,
-              3,
-              16,
-              9,
-            ],
-          }}
+          paint={underline(name, colors.halo, color, [10, 3, 16, 9])}
         />
         {/* Each route paints itself from the CTA colour baked into the data. */}
         <Layer
@@ -57,7 +51,7 @@ export function TransitOverlay({visible, lines, stations, onPress}: Props) {
           beforeId={LABEL_ANCHOR_LAYER_ID}
           layout={{'line-cap': 'round', 'line-join': 'round'}}
           paint={{
-            'line-color': ['get', 'color'],
+            'line-color': color,
             'line-width': [
               'interpolate',
               ['exponential', 1.5],
@@ -83,9 +77,9 @@ export function TransitOverlay({visible, lines, stations, onPress}: Props) {
           minzoom={11}
           paint={{
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 16, 6],
-            'circle-color': '#ffffff',
+            'circle-color': colors.stationFill,
             'circle-stroke-width': 1.5,
-            'circle-stroke-color': '#111827',
+            'circle-stroke-color': colors.stationRing,
           }}
         />
         <Layer
@@ -102,8 +96,8 @@ export function TransitOverlay({visible, lines, stations, onPress}: Props) {
             'text-anchor': 'top',
           }}
           paint={{
-            'text-color': '#111827',
-            'text-halo-color': '#ffffff',
+            'text-color': colors.label,
+            'text-halo-color': colors.halo,
             'text-halo-width': 1.4,
           }}
         />

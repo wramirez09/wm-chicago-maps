@@ -3,6 +3,7 @@ import {ActivityIndicator, StyleSheet, Text, View} from 'react-native';
 
 import {ApiError} from '../api/client';
 import {useArrivals, usePlace} from '../api/hooks';
+import {themed, useTheme} from '../theme/ThemeContext';
 
 /**
  * Which live data a selected feature should load.
@@ -135,6 +136,7 @@ function formatMinutes(minutes: number) {
 }
 
 function Section({title, children}: {title: string; children: React.ReactNode}) {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -144,31 +146,37 @@ function Section({title, children}: {title: string; children: React.ReactNode}) 
 }
 
 function Line({children}: {children: React.ReactNode}) {
+  const styles = useStyles();
   return <Text style={styles.line}>{children}</Text>;
 }
 
 function Note({children}: {children: React.ReactNode}) {
+  const styles = useStyles();
   return <Text style={styles.note}>{children}</Text>;
 }
 
 function Loading() {
+  const styles = useStyles();
+  const {colors} = useTheme();
   return (
     <View style={styles.loading}>
-      <ActivityIndicator size="small" color="#9ca3af" />
+      <ActivityIndicator size="small" color={colors.faint} />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  section: {marginTop: 10, gap: 4},
-  sectionTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#6b7280',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  line: {fontSize: 13, lineHeight: 18, color: '#374151'},
-  note: {marginTop: 8, fontSize: 12, color: '#6b7280'},
-  loading: {paddingTop: 10, alignItems: 'flex-start'},
-});
+const useStyles = themed(colors =>
+  StyleSheet.create({
+    section: {marginTop: 10, gap: 4},
+    sectionTitle: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.muted,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    line: {fontSize: 13, lineHeight: 18, color: colors.textBody},
+    note: {marginTop: 8, fontSize: 12, color: colors.muted},
+    loading: {paddingTop: 10, alignItems: 'flex-start'},
+  }),
+);

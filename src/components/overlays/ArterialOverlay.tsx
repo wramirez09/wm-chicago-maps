@@ -1,10 +1,10 @@
 import {GeoJSONSource, Layer} from '@maplibre/maplibre-react-native';
 import React from 'react';
 
-import {LAYER_ACCENT} from '../../config/layers';
 import {FONT_REGULAR, LABEL_ANCHOR_LAYER_ID} from '../../config/map';
 import type {ArterialCollection} from '../../api/types';
 import {EMPTY_COLLECTION} from '../../lib/geo';
+import {useTheme} from '../../theme/ThemeContext';
 import type {OverlayPressHandler} from './types';
 
 const SOURCE_ID = 'arterials';
@@ -18,6 +18,7 @@ type Props = {
 
 /** Mounts with an empty collection while loading; see ExpresswayOverlay. */
 export function ArterialOverlay({visible, data, onPress}: Props) {
+  const {colors, accent} = useTheme();
   if (!visible) {
     return null;
   }
@@ -36,8 +37,8 @@ export function ArterialOverlay({visible, data, onPress}: Props) {
             'match',
             ['get', 'kind'],
             'primary',
-            LAYER_ACCENT.arterials,
-            '#d97706',
+            accent.arterials,
+            colors.minorStreet,
           ],
           'line-width': [
             'interpolate',
@@ -69,8 +70,8 @@ export function ArterialOverlay({visible, data, onPress}: Props) {
           'symbol-spacing': 300,
         }}
         paint={{
-          'text-color': '#7c2d12',
-          'text-halo-color': '#ffffff',
+          'text-color': colors.streetLabel,
+          'text-halo-color': colors.halo,
           'text-halo-width': 1.5,
         }}
       />

@@ -3,6 +3,8 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 
 import type {RouteLegData} from '../api/route';
 import {formatClock, formatDuration} from '../lib/format';
+import {themed, useTheme} from '../theme/ThemeContext';
+import {lineColor} from '../theme/palettes';
 
 const CTA_LINES = new Set(['Red', 'Blue', 'Brown', 'Green', 'Orange', 'Pink', 'Purple', 'Yellow']);
 
@@ -53,6 +55,7 @@ function mergeWalks(legs: RouteLegData[]): RouteLegData[] {
 
 /** A transit trip one part at a time: walk, ride, walk. */
 export function TransitSteps({legs: allLegs}: {legs: RouteLegData[]}) {
+  const styles = useStyles();
   const legs = mergeWalks(allLegs);
   return (
     <View style={styles.legs}>
@@ -69,6 +72,7 @@ export function TransitSteps({legs: allLegs}: {legs: RouteLegData[]}) {
 
 /** Turns stay behind a tap, so the ride is not lost among them. */
 function WalkLeg({leg, to}: {leg: RouteLegData; to?: string}) {
+  const styles = useStyles();
   const [open, setOpen] = useState(false);
   const title = to ? `Walk to ${to}` : 'Walk';
   const time = legDuration(leg);
@@ -91,6 +95,8 @@ function WalkLeg({leg, to}: {leg: RouteLegData; to?: string}) {
 }
 
 function RideLeg({leg}: {leg: RouteLegData}) {
+  const styles = useStyles();
+  const {name: theme} = useTheme();
   const [open, setOpen] = useState(false);
   const {fromStop, toStop, headsign, stops = []} = leg;
   const toward = headsign ? ` toward ${headsign}` : '';
@@ -99,7 +105,7 @@ function RideLeg({leg}: {leg: RouteLegData}) {
   // Both ends are counted as riders count them: the stops until you get off.
   const count = stops.length + 1;
   return (
-    <View style={[styles.leg, leg.color ? {borderLeftColor: leg.color} : styles.ride]}>
+    <View style={[styles.leg, leg.color ? {borderLeftColor: lineColor(theme, leg.color)} : styles.ride]}>
       <LegHeader
         title={`${RIDES[leg.mode]?.icon ?? '🚆'} ${rideName(leg)}${toward}`}
         time={legDuration(leg)}
@@ -134,6 +140,7 @@ function RideLeg({leg}: {leg: RouteLegData}) {
 }
 
 function LegHeader({title, time}: {title: string; time: string}) {
+  const styles = useStyles();
   return (
     <View style={styles.header}>
       <Text style={styles.title}>{title}</Text>
@@ -143,6 +150,7 @@ function LegHeader({title, time}: {title: string; time: string}) {
 }
 
 function Lines({lines}: {lines: string[]}) {
+  const styles = useStyles();
   return (
     <>
       {lines.map((line, index) => (
@@ -159,16 +167,18 @@ function legDuration(leg: RouteLegData): string {
   return formatDuration(Math.max(60, leg.durationSeconds));
 }
 
-const styles = StyleSheet.create({
-  legs: {gap: 10},
-  leg: {borderLeftWidth: 4, paddingLeft: 10, gap: 2},
-  walk: {borderLeftColor: '#d1d5db'},
-  ride: {borderLeftColor: '#2563eb'},
-  header: {flexDirection: 'row', justifyContent: 'space-between', gap: 8},
-  title: {flex: 1, fontSize: 14, fontWeight: '600', color: '#111827'},
-  time: {fontSize: 13, color: '#374151'},
-  stop: {fontSize: 13, color: '#374151', lineHeight: 18},
-  line: {fontSize: 13, color: '#4b5563', lineHeight: 18, paddingLeft: 8},
-  toggle: {fontSize: 13, color: '#2563eb', fontWeight: '600', lineHeight: 18},
-  note: {fontSize: 12, color: '#6b7280'},
-});
+const useStyles = themed(colors =>
+  StyleSheet.create({
+    legs: {gap: 10},
+    leg: {borderLeftWidth: 4, paddingLeft: 10, gap: 2},
+    walk: {borderLeftColor: colors.border},
+    ride: {borderLeftColor: colors.link},
+    header: {flexDirection: 'row', justifyContent: 'space-between', gap: 8},
+    title: {flex: 1, fontSize: 14, fontWeight: '600', color: colors.text},
+    time: {fontSize: 13, color: colors.textBody},
+    stop: {fontSize: 13, color: colors.textBody, lineHeight: 18},
+    line: {fontSize: 13, color: colors.textSoft, lineHeight: 18, paddingLeft: 8},
+    toggle: {fontSize: 13, color: colors.link, fontWeight: '600', lineHeight: 18},
+    note: {fontSize: 12, color: colors.muted},
+  }),
+);
