@@ -73,3 +73,35 @@ export function glide(
     return {...vehicle, coordinates: [start[0] + lng * progress, start[1] + lat * progress]};
   });
 }
+
+/** Half the map a phone leaves clear beside a card, in points. */
+const CLEAR_POINTS = 140;
+
+/** Degrees of longitude in one point of screen at a zoom level. */
+export const degreesPerPoint = (zoom: number) => 360 / (512 * 2 ** zoom);
+
+/** Never so far out that single vehicles stop meaning anything. */
+const WIDEST_ZOOM = 11;
+
+/**
+ * The closest zoom, up to `zoom`, that has both the stop at the centre and the
+ * nearest vehicle on screen: a close-up of a stop usually has no bus in it.
+ */
+export function zoomToNearest(
+  [lng, lat]: readonly [number, number],
+  vehicles: readonly VehicleData[],
+  zoom: number,
+): number {
+  // Latitude degrees cover more screen than longitude ones this far north.
+  const stretch = 1 / Math.cos((lat * Math.PI) / 180);
+  const nearest = Math.min(
+    ...vehicles.map(({coordinates}) =>
+      Math.max(Math.abs(coordinates[0] - lng), Math.abs(coordinates[1] - lat) * stretch),
+    ),
+  );
+  if (!Number.isFinite(nearest) || nearest === 0) {
+    return zoom;
+  }
+  const fits = Math.log2((360 * CLEAR_POINTS) / (512 * nearest));
+  return Math.max(Math.min(zoom, fits), Math.min(zoom, WIDEST_ZOOM));
+}

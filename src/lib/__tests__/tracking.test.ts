@@ -1,4 +1,4 @@
-import {glide, mergeTracked, trackBuses, trackLegs, trackTrains} from '../tracking';
+import {glide, mergeTracked, trackBuses, trackLegs, trackTrains, zoomToNearest} from '../tracking';
 
 const leg = (mode: string, line?: string) => ({mode, line, distanceMeters: 1, durationSeconds: 1, instructions: []});
 
@@ -41,5 +41,25 @@ describe('glide', () => {
     const from = new Map<string, [number, number]>([['a', [-87.9, 41.7]]]);
     const to = [bus('a', [-87.64, 41.91]), bus('b', [-87.6, 41.8])];
     expect(glide(from, to, 0.1)).toEqual(to);
+  });
+});
+
+describe('zoomToNearest', () => {
+  const at = (lng: number, lat: number) => ({id: `${lng}`, route: '22', coordinates: [lng, lat] as [number, number]});
+  const stop = [-87.65, 41.94] as const;
+
+  it('stays close when a vehicle is already in view', () => {
+    expect(zoomToNearest(stop, [at(-87.651, 41.941), at(-87.9, 41.7)], 15)).toBe(15);
+  });
+
+  it('zooms out just enough for the nearest one, and no further than the city', () => {
+    const zoom = zoomToNearest(stop, [at(-87.67, 41.94)], 15);
+    expect(zoom).toBeGreaterThan(12);
+    expect(zoom).toBeLessThan(13);
+    expect(zoomToNearest(stop, [at(-87.9, 41.7)], 15)).toBe(11);
+  });
+
+  it('keeps the zoom when nothing is running', () => {
+    expect(zoomToNearest(stop, [], 15)).toBe(15);
   });
 });

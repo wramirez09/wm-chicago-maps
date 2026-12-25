@@ -4,12 +4,12 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 
 import type {VehicleData, VehicleMode} from '../../api/vehicles';
 import {LAYER_ACCENT} from '../../config/layers';
-import {FONT_BOLD, FONT_REGULAR} from '../../config/map';
+import {FONT_BOLD} from '../../config/map';
 import {toPointCollection} from '../../lib/geo';
 import {glide} from '../../lib/tracking';
 
 /** Most of the time between two reports, so vehicles keep moving. */
-const GLIDE_MS = 15_000;
+const GLIDE_MS = 25_000;
 /** At street zoom a bus covers about a point per frame, so this looks smooth. */
 const FRAME_MS = 200;
 
@@ -28,13 +28,16 @@ export function VehicleOverlay({mode, vehicles}: Props) {
   const collection = useMemo(
     () =>
       toPointCollection(
-        shown.map(({route, destination, coordinates}) => ({
-          color: mode === 'bus' ? LAYER_ACCENT.bus : lineColor(route),
-          // A train's colour already says which line it is on.
-          number: mode === 'bus' ? route : '',
-          destination: destination ? `to ${destination}` : '',
-          coordinates,
-        })),
+        shown.map(({route, destination, coordinates}) => {
+          const toward = destination ? `to ${destination}` : '';
+          return {
+            color: mode === 'bus' ? LAYER_ACCENT.bus : lineColor(route),
+            // A train's colour already says which line it is on.
+            short: mode === 'bus' ? route : '',
+            full: mode === 'bus' ? [route, toward].filter(Boolean).join(' ') : toward,
+            coordinates,
+          };
+        }),
         vehicle => vehicle.coordinates,
       ),
     [mode, shown],
@@ -52,42 +55,40 @@ export function VehicleOverlay({mode, vehicles}: Props) {
         type="circle"
         source={source}
         paint={{
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 6, 14, 12],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 9, 14, 15],
           'circle-color': ['get', 'color'],
           'circle-stroke-width': 2.5,
           'circle-stroke-color': '#ffffff',
         }}
       />
       <Layer
-        id={`${source}-number`}
+        id={`${source}-icon`}
         type="symbol"
         source={source}
-        minzoom={12}
         layout={{
-          'text-field': ['get', 'number'],
-          'text-font': FONT_BOLD,
-          'text-size': 11,
-          'text-allow-overlap': true,
-          'text-ignore-placement': true,
+          'icon-image': mode === 'bus' ? 'vehicle-bus' : 'vehicle-train',
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 14, 1],
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
         }}
-        paint={{'text-color': '#ffffff'}}
       />
+      {/* The bus number, then where it is headed once there is room. */}
       <Layer
-        id={`${source}-destination`}
+        id={`${source}-label`}
         type="symbol"
         source={source}
-        minzoom={13}
+        minzoom={11}
         layout={{
-          'text-field': ['get', 'destination'],
-          'text-font': FONT_REGULAR,
-          'text-size': 11,
-          'text-offset': [0, 1.4],
+          'text-field': ['step', ['zoom'], ['get', 'short'], 13, ['get', 'full']],
+          'text-font': FONT_BOLD,
+          'text-size': 12,
+          'text-offset': [0, 1.5],
           'text-anchor': 'top',
         }}
         paint={{
           'text-color': '#111827',
           'text-halo-color': '#ffffff',
-          'text-halo-width': 1.6,
+          'text-halo-width': 1.8,
         }}
       />
     </GeoJSONSource>

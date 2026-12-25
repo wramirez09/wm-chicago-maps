@@ -26,8 +26,8 @@ export const STALE = {
   places: MINUTE,
   divvy: MINUTE,
   arrivals: 30 * 1000,
-  // The backend shares one CTA lookup between riders for about 15 s.
-  vehicles: 20 * 1000,
+  // How often CTA itself updates positions; asking sooner re-reads the same ones.
+  vehicles: 30 * 1000,
   // Listings change over hours, not seconds.
   events: 5 * MINUTE,
   // An address does not move; the same query answers the same way all day.

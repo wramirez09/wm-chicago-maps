@@ -21,9 +21,12 @@ import cartoonStyle from './cartoonStyle.json';
  */
 export const MAP_STYLE = cartoonStyle as unknown as StyleSpecification;
 
-/** Images the style refers to that are not in OpenFreeMap's sprite. */
+/** Images the style and overlays refer to that are not in OpenFreeMap's sprite. */
 export const MAP_IMAGES = {
   'cartoon-waves': require('../assets/cartoon-waves.png'),
+  // White, to sit on a marker in the route's colour.
+  'vehicle-bus': require('../assets/vehicle-bus.png'),
+  'vehicle-train': require('../assets/vehicle-train.png'),
 };
 
 /**

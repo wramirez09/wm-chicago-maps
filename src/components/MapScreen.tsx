@@ -89,7 +89,7 @@ import {
   toTrackUserLocation,
   type TouchPoint,
 } from '../lib/recenter';
-import {mergeTracked, trackBuses, type Tracked, trackLegs, trackTrains} from '../lib/tracking';
+import {degreesPerPoint, mergeTracked, trackBuses, type Tracked, trackLegs, trackTrains, zoomToNearest} from '../lib/tracking';
 import type {SearchResult} from '../search/searchIndex';
 
 /**
@@ -146,6 +146,9 @@ export function MapScreen() {
   const [busTimesOpen, setBusTimesOpen] = useState(false);
   // The buses in the current bus times answer; shown while that panel is open.
   const [answeredBuses, setAnsweredBuses] = useState<Tracked | null>(null);
+  // The zoom the open card's feature was shown at.
+  const openedZoom = useRef(CHICAGO_ZOOM);
+  const [answeredStop, setAnsweredStop] = useState<[number, number] | null>(null);
   const [visibility, setVisibility] =
     useState<LayerVisibility>(INITIAL_VISIBILITY);
   const [viewport, setViewport] = useState<Viewport | null>(null);
@@ -377,6 +380,7 @@ export function MapScreen() {
         });
 
         if (center) {
+          openedZoom.current = FOCUS_ZOOM[layer];
           cameraRef.current?.easeTo({
             center,
             zoom: FOCUS_ZOOM[layer],
@@ -405,6 +409,7 @@ export function MapScreen() {
         tracked: result.tracked,
       });
 
+      openedZoom.current = result.zoom;
       cameraRef.current?.easeTo({
         center: result.center,
         zoom: result.zoom,
@@ -424,11 +429,10 @@ export function MapScreen() {
       const {kind, routeId} = result?.answer ?? {};
       const known = kind === 'ARRIVALS' || kind === 'NO_ARRIVALS';
       setAnsweredBuses(known && routeId ? trackBuses(routeId) : null);
+      setAnsweredStop(result?.stop?.coordinates ?? null);
       if (result?.stop) {
         stopFollowing();
-        const [lng, lat] = result.stop.coordinates;
-        // Centred north of the stop, which puts it below the panel.
-        cameraRef.current?.easeTo({center: [lng, lat + 0.01], zoom: 13, duration: 600});
+        cameraRef.current?.easeTo({...belowPanel(result.stop.coordinates, 13), duration: 600});
       }
     },
     [stopFollowing],
@@ -448,6 +452,7 @@ export function MapScreen() {
         live: {kind: 'arrivals', stop: stop.id, mode: 'bus'},
         tracked: trackBuses(busRoute),
       });
+      openedZoom.current = FOCUS_ZOOM.bus;
       cameraRef.current?.easeTo({center: stop.coordinates, zoom: FOCUS_ZOOM.bus, duration: 600});
     },
     [select, stopFollowing],
@@ -574,6 +579,36 @@ export function MapScreen() {
       }
     }
   }, [selected?.coordinates]);
+
+  // The stop or station whose vehicles are showing, if one is.
+  const panelStop = busTimesOpen ? answeredStop : null;
+  const cardStop = selected?.live?.kind === 'arrivals' ? selected.coordinates : undefined;
+  const watchedStop = panelStop ?? cardStop;
+  // Which view was last framed: a stop's card opens closer than its answer did.
+  const framed = useRef<string | null>(null);
+
+  // Once per view, when its first positions arrive: zoom out if the nearest
+  // vehicle is off screen. After that the camera is the user's.
+  useEffect(() => {
+    if (!watchedStop) {
+      framed.current = null;
+      return;
+    }
+    const vehicles = [...(buses.data?.vehicles ?? []), ...(trains.data?.vehicles ?? [])];
+    const view = `${panelStop ? 'panel' : 'card'}:${watchedStop.join(',')}`;
+    if (framed.current === view || vehicles.length === 0) {
+      return;
+    }
+    framed.current = view;
+    const closest = panelStop ? 13 : openedZoom.current;
+    const zoom = zoomToNearest(watchedStop, vehicles, closest);
+    if (zoom < closest) {
+      cameraRef.current?.easeTo({
+        ...(panelStop ? belowPanel(watchedStop, zoom) : {center: watchedStop, zoom}),
+        duration: 800,
+      });
+    }
+  }, [buses.data, panelStop, trains.data, watchedStop]);
 
   const handleMapPress = useCallback(() => select(null), [select]);
 
@@ -851,6 +886,12 @@ export function MapScreen() {
       ) : null}
     </View>
   );
+}
+
+/** A camera that puts a stop below the bus times panel, not underneath it. */
+function belowPanel([lng, lat]: readonly [number, number], zoom: number) {
+  const up = 150 * degreesPerPoint(zoom) * Math.cos((lat * Math.PI) / 180);
+  return {center: [lng, lat + up] as [number, number], zoom};
 }
 
 /** One line on what the moving markers are, or why there are none. */
