@@ -11,11 +11,9 @@ import {
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   type GestureResponderEvent,
-  Image,
-  type LayoutChangeEvent,
+  Keyboard,
   type NativeSyntheticEvent,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -24,14 +22,13 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {Independence, PlaceSummary} from '@wm/shared';
 
+import {BOTTOM_BAR_HEIGHT, BottomBar} from './BottomBar';
 import {DirectionsAction} from './DirectionsAction';
 import {FeatureCard, type MapSelection} from './FeatureCard';
 import {LayerAttribution} from './LayerAttribution';
-import {LayerToggle} from './LayerToggle';
+import {LayersButton, LayersPanel} from './LayersPanel';
 import {LocateButton} from './LocateButton';
 import {SEARCH_FIELD_HEIGHT, SearchBar} from './SearchBar';
-import {MapSwitch} from './MapSwitch';
-import {ThemeButton} from './ThemeButton';
 import {type TimesMode, TimesPanel} from './TimesPanel';
 import type {TrainAnswer} from './TrainTimes';
 import {ArterialOverlay} from './overlays/ArterialOverlay';
@@ -100,11 +97,11 @@ import {type Station, toStations} from '../lib/stations';
 import {isTilted, TILT, TILTED_FIT, zoomForPitch} from '../lib/tilt';
 import {degreesPerPoint, mergeTracked, trackBuses, type Tracked, trackLegs, trackTrains, zoomToNearest} from '../lib/tracking';
 import type {SearchResult} from '../search/searchIndex';
-import {HIGHLIGHT, inked, ON_HIGHLIGHT, ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
+import {ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
 
 /**
  * Inset from the screen's left and right edges, shared by every overlay control
- * so the search bar, chips, compass and buttons all line up on both sides.
+ * so the search bar, compass and buttons all line up on both sides.
  */
 const EDGE = 12;
 
@@ -158,6 +155,7 @@ export function MapScreen() {
   const cameraRef = useRef<CameraRef>(null);
   const [selected, setSelected] = useState<MapSelection | null>(null);
   const [timesOpen, setTimesOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
   const [timesMode, setTimesMode] = useState<TimesMode>('bus');
   // What each kind of times is showing. The map follows the one on screen.
   const [answers, setAnswers] = useState<Record<TimesMode, TimesAnswer | null>>(NO_ANSWERS);
@@ -188,9 +186,10 @@ export function MapScreen() {
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
   const [recenterMode, setRecenterMode] = useState<RecenterMode>('off');
   const [outsideChicago, setOutsideChicago] = useState(false);
-  // Measured rather than assumed, so the compass stays clear of the chips at
-  // any system text size.
-  const [chipRowHeight, setChipRowHeight] = useState(0);
+  // What the bottom bar covers. Everything else at the bottom sits above it.
+  const barHeight = insets.bottom + BOTTOM_BAR_HEIGHT;
+  // On iOS the map keeps its own controls inside the safe area already.
+  const mapInsets = Platform.OS === 'ios' ? NO_INSETS : insets;
   const cardHeight = useRef(0);
   const screen = useWindowDimensions();
   const outsideChicagoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -389,13 +388,11 @@ export function MapScreen() {
     // From what is on screen: buses shown for a stop turn off, not on.
     setChosenLayers(current => ({...current, [key]: !visibility[key]}));
     setBusesForStop(false);
-    // The card may be describing a feature on the layer being hidden.
-    setSelected(null);
-    clearRoute();
-  }, [clearRoute, visibility]);
+  }, [visibility]);
 
   const select = useCallback((selection: MapSelection | null, layer?: LayerKey) => {
     setSelected(selection);
+    setLayersOpen(false);
     // Going from one bus stop to the next keeps the buses.
     setBusesForStop(current => current && layer === 'bus');
     // A route belongs to the selection it was asked for.
@@ -451,7 +448,7 @@ export function MapScreen() {
         bounds,
         screen,
         {
-          top: insets.top + EDGE + SEARCH_FIELD_HEIGHT + chipRowHeight + HINT_ROOM,
+          top: insets.top + EDGE + SEARCH_FIELD_HEIGHT + HINT_ROOM,
           bottom: card + 24,
           left: 32,
           right: 32,
@@ -464,7 +461,7 @@ export function MapScreen() {
       openedZoom.current = zoom;
       cameraRef.current?.easeTo({center: camera.center, zoom, bearing: 0, duration: 700});
     },
-    [chipRowHeight, insets.top, screen],
+    [insets.top, screen],
   );
 
   const handleSearchSelect = useCallback(
@@ -486,7 +483,7 @@ export function MapScreen() {
       });
 
       if (result.bounds) {
-        showAll(result.bounds, insets.bottom + SHORT_CARD);
+        showAll(result.bounds, barHeight + SHORT_CARD);
         return;
       }
       openedZoom.current = result.zoom;
@@ -496,7 +493,7 @@ export function MapScreen() {
         duration: 600,
       });
     },
-    [insets.bottom, select, showAll, stopFollowing],
+    [barHeight, select, showAll, stopFollowing],
   );
 
   const openTimes = useCallback(() => {
@@ -686,18 +683,19 @@ export function MapScreen() {
     cameraClaimed.current = true;
     settingsStorage.set(TILT_STORAGE_KEY, next);
     setTilted(next);
-    const current = viewport?.zoom ?? CHICAGO_ZOOM;
-    const pitch = next ? TILT.pitch : 0;
-    cameraRef.current?.easeTo({
-      center: viewport?.center ?? CHICAGO_CENTER,
-      zoom: zoomForPitch(
-        next ? Math.max(current, TILT.zoom) : current,
-        angle.current.pitch,
-        pitch,
-        Platform.OS,
-      ),
-      pitch,
+    const {center, zoom} = viewport ?? {center: CHICAGO_CENTER, zoom: CHICAGO_ZOOM};
+    const target = {
+      center,
+      zoom: next ? Math.max(zoom, TILT.zoom) : zoom,
+      pitch: next ? TILT.pitch : 0,
       bearing: next ? TILT.bearing : 0,
+    };
+    // Now rather than on arrival, so changing the theme on the way there opens
+    // the new map where this one was going.
+    setViewport(target);
+    cameraRef.current?.easeTo({
+      ...target,
+      zoom: zoomForPitch(target.zoom, angle.current.pitch, target.pitch, Platform.OS),
       duration: 700,
     });
   }, [tilted, viewport]);
@@ -812,8 +810,14 @@ export function MapScreen() {
 
   const handleMapPress = useCallback(() => select(null), [select]);
 
-  const handleChipRowLayout = useCallback((event: LayoutChangeEvent) => {
-    setChipRowHeight(event.nativeEvent.layout.height);
+  const toggleLayers = useCallback(() => {
+    Keyboard.dismiss();
+    setLayersOpen(open => !open);
+  }, []);
+
+  const showMap = useCallback(() => {
+    setTimesOpen(false);
+    setLayersOpen(false);
   }, []);
 
   const hints: string[] = [];
@@ -842,19 +846,16 @@ export function MapScreen() {
           onDidFinishLoadingStyle={() => setMapReady(true)}
           onRegionDidChange={handleRegionDidChange}
           compass
-          // The search bar spans the full width, so the compass sits just below
-          // the search field and chip row instead of underneath them.
+          // The search row spans the full width, so the compass sits below it.
           compassPosition={{
-            top:
-              insets.top +
-              EDGE +
-              SEARCH_FIELD_HEIGHT +
-              STACK_GAP +
-              chipRowHeight +
-              STACK_GAP,
+            top: mapInsets.top + EDGE + SEARCH_FIELD_HEIGHT + 2 * STACK_GAP,
             right: EDGE,
           }}
-          attributionPosition={{bottom: insets.bottom + EDGE, right: EDGE}}>
+          logoPosition={{bottom: mapInsets.bottom + BOTTOM_BAR_HEIGHT + EDGE, left: EDGE}}
+          attributionPosition={{
+            bottom: mapInsets.bottom + BOTTOM_BAR_HEIGHT + EDGE,
+            right: EDGE + LOCATE_SIZE + STACK_GAP,
+          }}>
           <Camera
             ref={cameraRef}
             initialViewState={{
@@ -1009,7 +1010,6 @@ export function MapScreen() {
         </Map>
       </View>
 
-      {/* Search sits above the chips; both clear the compass on the right. */}
       <View
         style={[styles.topWrapper, {top: insets.top + EDGE}]}
         pointerEvents="box-none">
@@ -1027,12 +1027,12 @@ export function MapScreen() {
           onTrainAnswer={handleTrainAnswer}
         />
         {timesOpen ? null : (
-          <>
-            <SearchBar onSelect={handleSearchSelect} onSelectAddress={handleSelectAddress} />
-            <View onLayout={handleChipRowLayout}>
-              <LayerToggle visibility={visibility} onToggle={toggleLayer} />
+          <View style={styles.searchRow} pointerEvents="box-none">
+            <View style={styles.search}>
+              <SearchBar onSelect={handleSearchSelect} onSelectAddress={handleSelectAddress} />
             </View>
-          </>
+            <LayersButton open={layersOpen} onPress={toggleLayers} />
+          </View>
         )}
         {hints.map(hint => (
           <View key={hint} style={styles.hint}>
@@ -1044,38 +1044,20 @@ export function MapScreen() {
       {/* Bottom-left: credits for the overlay data, which differ per layer and
           come from the layer index. Hidden behind the card, like the locate
           button, so nothing sits under an open card. */}
-      {selected ? null : (
+      {selected || layersOpen ? null : (
         <View
-          style={[styles.attributionWrapper, {bottom: insets.bottom + EDGE}]}
+          style={[styles.attributionWrapper, {bottom: barHeight + EDGE + LOGO_HEIGHT + 4}]}
           pointerEvents="box-none">
           <LayerAttribution visibility={visibility} />
         </View>
       )}
 
-      {/* Bottom-right, above the basemap's own attribution button, and hidden
+      {/* Bottom-right, beside the basemap's own attribution button, and hidden
           behind the card while one is open so the two never overlap. */}
-      {selected ? null : (
+      {selected || layersOpen ? null : (
         <View
-          style={[styles.locateWrapper, {bottom: insets.bottom + 56}]}
+          style={[styles.locateWrapper, {bottom: barHeight + EDGE}]}
           pointerEvents="box-none">
-          {timesOpen ? null : (
-            <Pressable
-              onPress={openTimes}
-              style={styles.busButton}
-              accessibilityRole="button"
-              accessibilityLabel="Bus and train times">
-              <Image source={MAP_IMAGES['vehicle-bus']} style={styles.busButtonIcon} />
-              <Text style={styles.busButtonText}>Bus & train times</Text>
-            </Pressable>
-          )}
-          <MapSwitch
-            testID="tilt-button"
-            label="Tilted 3D view"
-            on={tilted}
-            face={tilted ? '2D' : '3D'}
-            onPress={toggleTilt}
-          />
-          <ThemeButton />
           <LocateButton
             mode={recenterMode}
             onLocated={handleLocated}
@@ -1084,9 +1066,9 @@ export function MapScreen() {
         </View>
       )}
 
-      {selected ? (
+      {selected && !layersOpen ? (
         <View
-          style={[styles.cardWrapper, {paddingBottom: insets.bottom + 16}]}
+          style={[styles.cardWrapper, {paddingBottom: barHeight + 14}]}
           onLayout={event => {
             cardHeight.current = event.nativeEvent.layout.height;
           }}
@@ -1109,11 +1091,35 @@ export function MapScreen() {
           />
         </View>
       ) : null}
+
+      {layersOpen ? (
+        <View
+          style={[
+            styles.layersWrapper,
+            {bottom: barHeight, top: insets.top + EDGE + SEARCH_FIELD_HEIGHT + 2 * STACK_GAP},
+          ]}
+          pointerEvents="box-none">
+          <LayersPanel
+            visibility={visibility}
+            onToggle={toggleLayer}
+            tilted={tilted}
+            onToggleTilt={toggleTilt}
+            onClose={toggleLayers}
+          />
+        </View>
+      ) : null}
+
+      <BottomBar timesOpen={timesOpen} onMap={showMap} onTimes={openTimes} />
     </View>
   );
 }
 
-/** The live vehicles line under the chips, and the gaps around it. */
+const NO_INSETS = {top: 0, bottom: 0};
+/** The locate button's width, and the basemap logo's height. */
+const LOCATE_SIZE = 48;
+const LOGO_HEIGHT = 23;
+
+/** The live vehicles line under the search bar, and the gaps around it. */
 const HINT_ROOM = 56;
 /** A card with only a title and the directions buttons, and its margin. */
 const SHORT_CARD = 130;
@@ -1209,19 +1215,10 @@ const createStyles = (theme: Theme) =>
     },
     hintText: {...ROUNDED, fontSize: 12, color: '#ffffff', fontWeight: '500'},
     locateWrapper: {position: 'absolute', right: EDGE, alignItems: 'flex-end', gap: 10},
-    busButton: {
-      ...inked(theme),
-      backgroundColor: HIGHLIGHT,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      borderRadius: 24,
-      paddingVertical: 12,
-      paddingHorizontal: 16,
-    },
-    busButtonText: {...ROUNDED, fontSize: 16, fontWeight: '800', color: ON_HIGHLIGHT},
-    busButtonIcon: {width: 18, height: 18, tintColor: ON_HIGHLIGHT},
-    attributionWrapper: {position: 'absolute', left: EDGE, right: 56},
+    searchRow: {flexDirection: 'row', alignItems: 'flex-start', gap: STACK_GAP},
+    search: {flex: 1},
+    layersWrapper: {position: 'absolute', left: 0, right: 0, justifyContent: 'flex-end'},
+    attributionWrapper: {position: 'absolute', left: EDGE, right: EDGE + LOCATE_SIZE},
     cardWrapper: {
       position: 'absolute',
       left: 16,

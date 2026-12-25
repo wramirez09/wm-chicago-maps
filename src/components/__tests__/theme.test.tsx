@@ -64,15 +64,16 @@ it('changes look with the phone, and keeps the map where it was', async () => {
   jest.useRealTimers();
 });
 
-describe('theme button', () => {
+describe('theme choice', () => {
   let tree: ReactTestRenderer.ReactTestRenderer;
   const open = () =>
     act(async () => {
       tree = ReactTestRenderer.create(<App />);
     });
   const close = () => act(async () => tree.unmount());
-  const button = () =>
-    tree.root.findAll(n => n.props.testID === 'theme-button' && n.props.accessibilityRole)[0]!;
+  const option = (label: string) =>
+    tree.root.findAll(n => n.props.accessibilityLabel === label && n.props.accessibilityRole)[0]!;
+  const openLayers = () => act(async () => option('Map layers').props.onPress());
 
   beforeEach(() => jest.useFakeTimers());
   afterEach(async () => {
@@ -83,20 +84,32 @@ describe('theme button', () => {
   it('switches the look, and is remembered at the next launch', async () => {
     jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
     await open();
-    expect(button().props.accessibilityState).toEqual({checked: false});
-    await act(async () => button().props.onPress());
+    await openLayers();
+    expect(option('Summer day').props.accessibilityState).toEqual({checked: true});
+    await act(async () => option('Neon night').props.onPress());
     expect(mockMapProps.mapStyle).toBe(THEMES.night.mapStyle);
     expect(tree.root.findByType(StatusBar).props.barStyle).toBe('light-content');
 
     await close();
     await open();
-    expect(button().props.accessibilityState).toEqual({checked: true});
+    await openLayers();
+    expect(option('Neon night').props.accessibilityState).toEqual({checked: true});
+  });
+
+  it('keeps a tilt that was still on its way', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+    await open();
+    await openLayers();
+    await act(async () => option('3D').props.onPress());
+    await act(async () => option('Neon night').props.onPress());
+    expect(mockStarts.at(-1)).toMatchObject({pitch: 55, bearing: 30});
   });
 
   it("wins over the phone's setting", async () => {
     jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
     await open();
-    await act(async () => button().props.onPress());
+    await openLayers();
+    await act(async () => option('Summer day').props.onPress());
     expect(mockMapProps.mapStyle).toBe(THEMES.day.mapStyle);
     expect(settingsStorage.getString('theme')).toBe('day');
   });

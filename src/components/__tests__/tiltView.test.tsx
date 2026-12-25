@@ -9,12 +9,16 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 
-describe('3D view button', () => {
+describe('3D view', () => {
   let tree: ReactTestRenderer.ReactTestRenderer;
-  const open = () => act(async () => { tree = ReactTestRenderer.create(<App />); });
+  const open = async () => {
+    await act(async () => { tree = ReactTestRenderer.create(<App />); });
+    await act(async () => option('Map layers').props.onPress());
+  };
   const close = () => act(async () => tree.unmount());
-  const button = () =>
-    tree.root.findAll(n => n.props.testID === 'tilt-button' && n.props.accessibilityRole)[0]!;
+  const option = (label: string) =>
+    tree.root.findAll(n => n.props.accessibilityLabel === label && n.props.accessibilityRole)[0]!;
+  const button = () => option('3D');
   const settleAt = (pitch: number) =>
     act(async () =>
       tree.root

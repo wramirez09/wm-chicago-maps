@@ -11,7 +11,7 @@ type LineColor = NonNullable<LineLayerSpecification['paint']>['line-color'];
 
 /**
  * The app's two looks: a bright summer day and a neon night. The app follows the
- * phone's light or dark setting until someone picks one with the theme button. Basemap colours are in scripts/build-anime-styles.mjs;
+ * phone's light or dark setting until someone picks one in the Layers panel. Basemap colours are in scripts/build-anime-styles.mjs;
  * everything drawn over the basemap takes its colours from here.
  */
 export type Theme = {
@@ -140,7 +140,7 @@ const ThemeChoice = createContext<{choice: Choice; choose: (name: Theme['name'])
   choose: () => {},
 });
 
-/** Holds the look picked with the theme button, and remembers it. */
+/** Holds the look picked in the Layers panel, and remembers it. */
 export function ThemeProvider({children}: {children: React.ReactNode}) {
   // Read synchronously, so a night user never sees a flash of the day map.
   const [choice, setChoice] = useState(readChoice);

@@ -2,7 +2,7 @@ import React from 'react';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 
 import App from '../../../App';
-import {LayerToggle} from '../LayerToggle';
+import {BusOverlay} from '../overlays/BusOverlay';
 import {TimesPanel} from '../TimesPanel';
 
 // The provider renders nothing until native reports insets, which Jest never does.
@@ -28,17 +28,20 @@ describe('buses shown for a stop opened from bus times', () => {
     jest.useRealTimers();
   });
 
-  const busesOn = () => tree.root.findByType(LayerToggle).props.visibility.bus;
-  const toggle = (key: string) =>
-    act(async () => tree.root.findByType(LayerToggle).props.onToggle(key));
-  const showStop = () =>
-    act(async () => tree.root.findByType(TimesPanel).props.onShowStop(STOP, '22'));
-  const closeCard = () =>
+  const press = (label: string) =>
     act(async () =>
       tree.root
-        .findAll(n => n.props.accessibilityLabel === 'Dismiss' && n.props.onPress)[0]!
+        .findAll(n => n.props.accessibilityLabel === label && n.props.accessibilityRole)[0]!
         .props.onPress(),
     );
+  const busesOn = () => tree.root.findByType(BusOverlay).props.visible;
+  const toggleBuses = async () => {
+    await press('Map layers');
+    await press('Buses');
+  };
+  const showStop = () =>
+    act(async () => tree.root.findByType(TimesPanel).props.onShowStop(STOP, '22'));
+  const closeCard = () => press('Dismiss');
 
   it('go away with the card', async () => {
     expect(busesOn()).toBe(false);
@@ -49,15 +52,22 @@ describe('buses shown for a stop opened from bus times', () => {
   });
 
   it('stay when the user had turned Buses on', async () => {
-    await toggle('bus');
+    await toggleBuses();
     await showStop();
     await closeCard();
     expect(busesOn()).toBe(true);
   });
 
-  it('turn off from the chip in one tap', async () => {
+  it('turn off from the Layers panel in one tap', async () => {
     await showStop();
-    await toggle('bus');
+    await toggleBuses();
     expect(busesOn()).toBe(false);
+  });
+
+  it('switching a layer keeps the open card', async () => {
+    await showStop();
+    await toggleBuses();
+    await press('Close map layers');
+    expect(tree.root.findAll(n => n.props.accessibilityLabel === 'Dismiss')).not.toHaveLength(0);
   });
 });

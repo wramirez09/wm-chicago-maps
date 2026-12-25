@@ -2,11 +2,11 @@
  * The overlay layers, their identity and their colours.
  *
  * These live in config rather than inside the overlay components because three
- * unrelated places need them: the components themselves, the toggle chips, and
+ * unrelated places need them: the components themselves, the Layers panel, and
  * the search index (which has to colour a result for a layer it never renders).
  *
  * `LayerKey` here is what the *map* draws, which is not one-to-one with the
- * backend's layer keys: one chip can draw two API layers, and several chips
+ * backend's layer keys: one switch can draw two API layers, and several
  * are not /v1/layers at all. LAYER_SOURCES maps between the two.
  */
 import type {LayerKey as ApiLayerKey} from '@wm/shared';
@@ -79,6 +79,19 @@ export const LAYER_LABEL: Record<LayerKey, string> = {
   neighborhoods: 'Neighborhoods',
 };
 
+/** What each switch adds to the map, in a few words. */
+export const LAYER_NOTE: Record<LayerKey, string> = {
+  expressways: 'Highways and their names',
+  arterials: 'Major streets',
+  transit: "'L' lines and stations",
+  bus: 'Routes and stops',
+  metra: 'Commuter lines and stations',
+  landmarks: 'Sights around the city',
+  divvy: 'Bikes and open docks',
+  events: 'What is on, and where',
+  neighborhoods: 'Community area borders',
+};
+
 /** Draw order. */
 export const LAYER_ORDER: LayerKey[] = [
   'expressways',
@@ -98,7 +111,7 @@ export const LAYER_ORDER: LayerKey[] = [
  */
 const NOT_SERVED: ReadonlySet<LayerKey> = new Set(['divvy', 'events', 'neighborhoods']);
 
-/** The toggle chips, in order. */
+/** The switches in the Layers panel, in order. */
 export const LAYER_CHIPS: LayerKey[] = LAYER_ORDER.filter(key => !NOT_SERVED.has(key));
 
 /** Zoom the camera eases to when a feature on this layer is tapped. */

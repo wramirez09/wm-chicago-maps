@@ -5,10 +5,10 @@ A bare React Native app (no Expo) rendering a MapLibre map of Chicago.
 - **Map:** [`@maplibre/maplibre-react-native`](https://github.com/maplibre/maplibre-react-native) v11
 - **Basemap:** two anime recolourings of [OpenFreeMap](https://openfreemap.org)
   "Liberty", with its 3D buildings: a summer day, and a neon night that follows
-  the phone's dark mode until someone picks one with the 🌙 button. Free, no API key. See
+  the phone's dark mode until someone picks one in the Layers panel. Free, no API key. See
   [Changing the look](#changing-the-look).
-- **3D view:** the 3D button leans the map back, turns it and moves in to where
-  the buildings stand up; 2D goes back. Two fingers tilt it too.
+- **3D view:** 3D in the Layers panel leans the map back, turns it and moves in to where
+  the buildings stand up; Flat goes back. Two fingers tilt it too.
 - **Data:** every overlay, place and live feed comes from
   [wm-chicago-maps-backend](https://github.com/wramirez09/wm-chicago-maps-backend).
   The app calls exactly one host — the API — plus OpenFreeMap for basemap
@@ -102,9 +102,9 @@ Note: this project uses **npm** (`package-lock.json`), not yarn or pnpm.
 | `src/config/layers.ts` | Layer keys, accent colours, labels, focus zooms |
 | `src/components/MapScreen.tsx` | Map, camera, overlay wiring, tap handling |
 | `src/components/overlays/` | One component per layer (source + style layers) |
-| `src/components/ThemeButton.tsx` | Switches between day and neon night |
-| `src/components/MapSwitch.tsx`, `src/lib/tilt.ts` | The round on/off buttons over the map; the 3D view's angles |
-| `src/components/LayerToggle.tsx` | Chips that show/hide each overlay |
+| `src/components/BottomBar.tsx` | The bar along the bottom: the map, and bus and train times |
+| `src/components/LayersPanel.tsx` | The Layers button and its panel: day or night, flat or 3D, and a switch for each overlay |
+| `src/lib/tilt.ts` | The 3D view's angles |
 | `src/components/SearchBar.tsx` | Search field + results list |
 | `src/components/FeatureCard.tsx` | Bottom card shown when a feature is tapped |
 | `src/search/searchIndex.ts` | Builds and queries the search index from loaded data |
@@ -245,7 +245,7 @@ first row, and they start working when the endpoint exists.
 
 | Feature | Needs |
 | --- | --- |
-| Divvy, areas, events | Their endpoints on the AWS backend, which answer `404` until then. Their chips are hidden by `NOT_SERVED` in `src/config/layers.ts` |
+| Divvy, areas, events | Their endpoints on the AWS backend, which answer `404` until then. Their switches are hidden by `NOT_SERVED` in `src/config/layers.ts` |
 | Sign-in, vouching, submissions | `/v1/auth/*` and `/v1/me` on the AWS backend |
 | Metra arrivals | Metra support in the backend (`/v1/transit/arrivals?mode=metra` answers `400`, "not implemented yet") |
 | Weather chip | A weather endpoint |
