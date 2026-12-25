@@ -29,6 +29,7 @@ import {LayerAttribution} from './LayerAttribution';
 import {LayerToggle} from './LayerToggle';
 import {LocateButton} from './LocateButton';
 import {SEARCH_FIELD_HEIGHT, SearchBar} from './SearchBar';
+import {ThemeButton} from './ThemeButton';
 import {type TimesMode, TimesPanel} from './TimesPanel';
 import type {TrainAnswer} from './TrainTimes';
 import {ArterialOverlay} from './overlays/ArterialOverlay';
@@ -1022,6 +1023,7 @@ export function MapScreen() {
               <Text style={styles.busButtonText}>Bus & train times</Text>
             </Pressable>
           )}
+          <ThemeButton />
           <LocateButton
             mode={recenterMode}
             onLocated={handleLocated}

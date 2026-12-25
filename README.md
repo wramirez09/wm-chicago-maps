@@ -5,7 +5,7 @@ A bare React Native app (no Expo) rendering a MapLibre map of Chicago.
 - **Map:** [`@maplibre/maplibre-react-native`](https://github.com/maplibre/maplibre-react-native) v11
 - **Basemap:** two anime recolourings of [OpenFreeMap](https://openfreemap.org)
   "Liberty", with its 3D buildings: a summer day, and a neon night that follows
-  the phone's dark mode. Free, no API key. See
+  the phone's dark mode until someone picks one with the 🌙 button. Free, no API key. See
   [Changing the look](#changing-the-look).
 - **Data:** every overlay, place and live feed comes from
   [wm-chicago-maps-backend](https://github.com/wramirez09/wm-chicago-maps-backend).
@@ -265,7 +265,7 @@ Client tests mock `fetch`; nothing in the suite touches the network.
 
 ## Changing the look
 
-`src/config/theme.ts` holds the two looks, day and night. Everything drawn over
+`src/config/theme.tsx` holds the two looks, day and night. Everything drawn over
 the basemap (roads, 'L' lines, labels, controls and cards) takes its colours from
 there. The basemap itself is `src/config/animeDay.json` and
 `src/config/animeNight.json`, generated from OpenFreeMap Liberty. To change its

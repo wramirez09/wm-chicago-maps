@@ -7,7 +7,7 @@
  *   node scripts/build-anime-styles.mjs            # from the live Liberty style
  *   node scripts/build-anime-styles.mjs style.json # from a saved copy
  *
- * The overlays' colours are in src/config/theme.ts; keep the two in step.
+ * The overlays' colours are in src/config/theme.tsx; keep the two in step.
  */
 import {readFileSync, writeFileSync} from 'node:fs';
 

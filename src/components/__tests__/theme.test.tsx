@@ -4,6 +4,7 @@ import * as ReactNative from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 
 import App from '../../../App';
+import {settingsStorage} from '../../api/storage';
 import {CHICAGO_CENTER} from '../../config/map';
 import {THEMES} from '../../config/theme';
 
@@ -32,6 +33,9 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 
+beforeEach(() => settingsStorage.clearAll());
+afterEach(() => jest.restoreAllMocks());
+
 it('changes look with the phone, and keeps the map where it was', async () => {
   jest.useFakeTimers();
   const scheme = jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
@@ -55,4 +59,49 @@ it('changes look with the phone, and keeps the map where it was', async () => {
 
   await act(async () => tree.unmount());
   jest.useRealTimers();
+});
+
+describe('theme button', () => {
+  let tree: ReactTestRenderer.ReactTestRenderer;
+  const open = () =>
+    act(async () => {
+      tree = ReactTestRenderer.create(<App />);
+    });
+  const close = () => act(async () => tree.unmount());
+  const button = () =>
+    tree.root.findAll(n => n.props.testID === 'theme-button' && n.props.onPress)[0]!;
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(async () => {
+    await close();
+    jest.useRealTimers();
+  });
+
+  it('switches the look, and is remembered at the next launch', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+    await open();
+    expect(button().props.accessibilityState).toEqual({checked: false});
+    await act(async () => button().props.onPress());
+    expect(mockMapProps.mapStyle).toBe(THEMES.night.mapStyle);
+    expect(tree.root.findByType(StatusBar).props.barStyle).toBe('light-content');
+
+    await close();
+    await open();
+    expect(button().props.accessibilityState).toEqual({checked: true});
+  });
+
+  it("wins over the phone's setting", async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('dark');
+    await open();
+    await act(async () => button().props.onPress());
+    expect(mockMapProps.mapStyle).toBe(THEMES.day.mapStyle);
+    expect(settingsStorage.getString('theme')).toBe('day');
+  });
+
+  it('keeps a night choice saved by the first night theme', async () => {
+    jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue('light');
+    settingsStorage.set('theme', 'neon');
+    await open();
+    expect(mockMapProps.mapStyle).toBe(THEMES.night.mapStyle);
+  });
 });

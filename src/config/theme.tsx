@@ -1,16 +1,17 @@
 import {CTA_LINE_COLORS} from '@wm/shared';
 import type {LineLayerSpecification, StyleSpecification} from '@maplibre/maplibre-react-native';
-import {useMemo} from 'react';
+import React, {createContext, useCallback, useContext, useMemo, useState} from 'react';
 import {Platform, type TextStyle, useColorScheme, type ViewStyle} from 'react-native';
 
+import {settingsStorage} from '../api/storage';
 import animeDay from './animeDay.json';
 import animeNight from './animeNight.json';
 
 type LineColor = NonNullable<LineLayerSpecification['paint']>['line-color'];
 
 /**
- * The app's two looks: a bright summer day, and a neon night that follows the
- * phone's dark mode. Basemap colours are in scripts/build-anime-styles.mjs;
+ * The app's two looks: a bright summer day and a neon night. The app follows the
+ * phone's light or dark setting until someone picks one with the theme button. Basemap colours are in scripts/build-anime-styles.mjs;
  * everything drawn over the basemap takes its colours from here.
  */
 export type Theme = {
@@ -124,9 +125,44 @@ const NIGHT = {
 
 export const THEMES = {day: DAY, night: NIGHT};
 
-/** The look for the phone's current light or dark setting. */
+const STORAGE_KEY = 'theme';
+type Choice = Theme['name'] | undefined;
+
+function readChoice(): Choice {
+  const saved = settingsStorage.getString(STORAGE_KEY);
+  // Builds with the first night theme saved it as "neon".
+  if (saved === 'neon' || saved === 'night') return 'night';
+  return saved === 'day' ? 'day' : undefined;
+}
+
+const ThemeChoice = createContext<{choice: Choice; choose: (name: Theme['name']) => void}>({
+  choice: undefined,
+  choose: () => {},
+});
+
+/** Holds the look picked with the theme button, and remembers it. */
+export function ThemeProvider({children}: {children: React.ReactNode}) {
+  // Read synchronously, so a night user never sees a flash of the day map.
+  const [choice, setChoice] = useState(readChoice);
+  const choose = useCallback((name: Theme['name']) => {
+    settingsStorage.set(STORAGE_KEY, name);
+    setChoice(name);
+  }, []);
+  const value = useMemo(() => ({choice, choose}), [choice, choose]);
+  return <ThemeChoice.Provider value={value}>{children}</ThemeChoice.Provider>;
+}
+
+/** The look someone picked, or else the one for the phone's light or dark setting. */
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? NIGHT : DAY;
+  const phone = useColorScheme() === 'dark' ? 'night' : 'day';
+  return THEMES[useContext(ThemeChoice).choice ?? phone];
+}
+
+/** Switches to the other look. */
+export function useToggleTheme(): () => void {
+  const {name} = useTheme();
+  const {choose} = useContext(ThemeChoice);
+  return useCallback(() => choose(name === 'night' ? 'day' : 'night'), [choose, name]);
 }
 
 /** Styles built from the theme, rebuilt only when it changes. */
