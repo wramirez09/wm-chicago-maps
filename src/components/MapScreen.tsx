@@ -374,6 +374,7 @@ export function MapScreen() {
         subtitle: result.subtitle,
         accent: result.accent,
         coordinates: result.center,
+        live: result.live,
       });
 
       cameraRef.current?.easeTo({

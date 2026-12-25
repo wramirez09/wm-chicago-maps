@@ -113,6 +113,23 @@ describe('searchLocations', () => {
     expect(wrigley).toMatchObject({title: 'Wrigley Field', kind: 'landmark', subtitle: 'Landmark'});
   });
 
+  it('carries what the card loads: arrivals for a station, details for a landmark', () => {
+    const withId = buildSearchIndex({
+      transitStations: {
+        type: 'FeatureCollection',
+        features: [station('Halsted', 'Orange', [-87.6481, 41.8468], '41130')],
+      },
+    });
+
+    expect(searchLocations(withId, 'halsted')[0].live).toEqual({
+      kind: 'arrivals',
+      stop: '41130',
+      mode: 'rail',
+    });
+    expect(searchLocations(index, "o'hare")[0].live).toBeUndefined();
+    expect(searchLocations(index, 'wrigley')[0].live).toMatchObject({kind: 'place'});
+  });
+
   it('ranks a transit line and returns nothing for one-character queries', () => {
     expect(titles('red')).toContain('Red Line');
     expect(searchLocations(index, 'w')).toEqual([]);

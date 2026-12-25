@@ -16,6 +16,7 @@ import type {
   TransitLineCollection,
   TransitStationCollection,
 } from '../api/types';
+import type {LiveDetail} from '../components/SelectionDetails';
 import {LAYER_ACCENT, type LayerKey} from '../config/layers';
 import {MAX_ZOOM, MIN_ZOOM} from '../config/map';
 import {buildStreet, findCrossings, type Street} from './intersections';
@@ -48,6 +49,8 @@ export type SearchResult = {
   center: [number, number];
   /** Zoom that frames the whole feature — a street needs more room than a stop. */
   zoom: number;
+  /** What the card should load, so a result opens the same card a tap does. */
+  live?: LiveDetail;
 };
 
 /**
@@ -200,6 +203,7 @@ function buildEntries(sources: SearchSources): Entry[] {
         title: properties.name,
         subtitle: properties.communityArea ?? 'Landmark',
         kind: 'landmark',
+        live: {kind: 'place', id: properties.id},
         layer: 'landmarks',
         center: [geometry.coordinates[0], geometry.coordinates[1]],
         zoom: 15,
@@ -228,6 +232,9 @@ function buildEntries(sources: SearchSources): Entry[] {
           ? `CTA station · ${properties.lines}`
           : 'CTA station',
         kind: 'station',
+        live: properties.stopId
+          ? {kind: 'arrivals', stop: properties.stopId, mode: 'rail'}
+          : undefined,
         layer: 'transit',
         center: [geometry.coordinates[0], geometry.coordinates[1]],
         zoom: 15,

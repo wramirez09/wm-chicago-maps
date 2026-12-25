@@ -6,6 +6,9 @@ import type {RouteResult} from '../../api/types';
 
 const SOURCE_ID = 'route';
 
+/** Not a colour any road, rail line or layer uses, so the route stands out. */
+const ROUTE_COLOR = '#c026d3';
+
 type Props = {
   route: RouteResult | null;
 };
@@ -41,7 +44,7 @@ export function RouteOverlay({route}: Props) {
         source={SOURCE_ID}
         beforeId={LABEL_ANCHOR_LAYER_ID}
         layout={{'line-cap': 'round', 'line-join': 'round'}}
-        paint={{'line-color': '#2563eb', 'line-width': 5}}
+        paint={{'line-color': ROUTE_COLOR, 'line-width': 5}}
       />
     </GeoJSONSource>
   );

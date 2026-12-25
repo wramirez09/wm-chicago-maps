@@ -238,8 +238,7 @@ first two rows, and they start working when the endpoint exists.
 | Feature | Needs |
 | --- | --- |
 | Bus routes, Metra layers, Divvy, areas, events | Their endpoints on the AWS backend, which answer `404` until then |
-| Address search | `/v1/geocode` on the AWS backend |
-| Walking, transit and driving directions | `/v1/route` with `mode=walk`, `transit` and `drive` on the AWS backend |
+| Transit directions | A backend fix: `/v1/route?mode=transit` answers `502` until then. Walking and driving work |
 | Sign-in, vouching, submissions | `/v1/auth/*` and `/v1/me` on the AWS backend |
 | Metra arrivals | Metra support in the backend (`/v1/transit/arrivals?mode=metra` answers `400`, "not implemented yet") |
 | Weather chip | A weather endpoint |
