@@ -3,11 +3,10 @@
 A bare React Native app (no Expo) rendering a MapLibre map of Chicago.
 
 - **Map:** [`@maplibre/maplibre-react-native`](https://github.com/maplibre/maplibre-react-native) v11
-- **Basemap:** a cartoon recolouring of [OpenFreeMap](https://openfreemap.org)
-  "Liberty", with its 3D buildings — a full
-  OpenMapTiles/OSM basemap with street, highway and place detail. Free, no API
-  key. See [Swapping the basemap](#swapping-the-basemap).
-- **Themes:** the cartoon day map, or a neon night one, from the 🌙 button.
+- **Basemap:** two anime recolourings of [OpenFreeMap](https://openfreemap.org)
+  "Liberty", with its 3D buildings: a summer day, and a neon night that follows
+  the phone's dark mode until someone picks one with the 🌙 button. Free, no API key. See
+  [Changing the look](#changing-the-look).
 - **Data:** every overlay, place and live feed comes from
   [wm-chicago-maps-backend](https://github.com/wramirez09/wm-chicago-maps-backend).
   The app calls exactly one host — the API — plus OpenFreeMap for basemap
@@ -98,11 +97,9 @@ Note: this project uses **npm** (`package-lock.json`), not yarn or pnpm.
 | `src/api/schema/` | **Vendored** `@wm/shared` — the backend's zod contract; do not edit |
 | `src/api/types.ts` | TypeScript types inferred from the contract |
 | `src/config/map.ts` | Style URL, fontstacks, label anchor, zoom limits |
-| `src/theme/` | Day and neon night: every colour that changes, the current theme (remembered in MMKV), and `themed()` for stylesheets |
 | `src/config/layers.ts` | Layer keys, accent colours, labels, focus zooms |
 | `src/components/MapScreen.tsx` | Map, camera, overlay wiring, tap handling |
 | `src/components/overlays/` | One component per layer (source + style layers) |
-| `src/components/ThemeButton.tsx` | Switches between day and neon night |
 | `src/components/LayerToggle.tsx` | Chips that show/hide each overlay |
 | `src/components/SearchBar.tsx` | Search field + results list |
 | `src/components/FeatureCard.tsx` | Bottom card shown when a feature is tapped |
@@ -266,21 +263,27 @@ sign-in UI yet; obtaining an identity token needs
 
 Client tests mock `fetch`; nothing in the suite touches the network.
 
-## Swapping the basemap
+## Changing the look
 
-`MAP_STYLES` in `src/config/map.ts` holds one basemap per theme, both generated
-from OpenFreeMap Liberty: `cartoonStyle.json` by day and `neonStyle.json` by
-night. To change their colours or road widths, or to pick up
-Liberty updates, edit and rerun the script rather than the JSON:
+`src/config/theme.tsx` holds the two looks, day and night. Everything drawn over
+the basemap (roads, 'L' lines, labels, controls and cards) takes its colours from
+there. The basemap itself is `src/config/animeDay.json` and
+`src/config/animeNight.json`, generated from OpenFreeMap Liberty. To change its
+colours or road widths, or to pick up Liberty updates, edit and rerun the script
+rather than the JSON:
 
 ```sh
-node scripts/build-map-styles.mjs
+node scripts/build-anime-styles.mjs            # downloads Liberty
+node scripts/build-anime-styles.mjs saved.json # or uses a copy of it
 ```
 
-Each also accepts a style URL, so
+The wave and tree patterns and the landmark stickers are images in `src/assets`,
+listed in `MAP_IMAGES` in `src/config/map.ts`.
+
+`mapStyle` in a theme also accepts a style URL, so
 `https://tiles.openfreemap.org/styles/liberty` restores the original look. To use
-another provider (MapTiler, Stadia, a self-hosted Protomaps basemap), two other
-constants in that file have to move with it:
+another provider (MapTiler, Stadia, a self-hosted Protomaps basemap), two
+constants in `src/config/map.ts` have to move with it:
 
 - `FONT_REGULAR` / `FONT_BOLD` — the style's glyph server only serves the
   fontstacks it was built with. Liberty serves **Noto Sans** only; a symbol

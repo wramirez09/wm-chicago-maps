@@ -11,6 +11,7 @@ import {
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   type GestureResponderEvent,
+  Image,
   type LayoutChangeEvent,
   type NativeSyntheticEvent,
   Pressable,
@@ -53,7 +54,6 @@ import {
   CHICAGO_CENTER,
   CHICAGO_ZOOM,
   MAP_IMAGES,
-  MAP_STYLES,
   MAX_ZOOM,
   MIN_ZOOM,
 } from '../config/map';
@@ -96,7 +96,7 @@ import {type Bounds, boundsOf, fitCamera} from '../lib/fitCamera';
 import {type Station, toStations} from '../lib/stations';
 import {degreesPerPoint, mergeTracked, trackBuses, type Tracked, trackLegs, trackTrains, zoomToNearest} from '../lib/tracking';
 import type {SearchResult} from '../search/searchIndex';
-import {themed, useTheme} from '../theme/ThemeContext';
+import {HIGHLIGHT, inked, ON_HIGHLIGHT, ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
 
 /**
  * Inset from the screen's left and right edges, shared by every overlay control
@@ -143,10 +143,10 @@ const INDEPENDENCE_LABEL: Record<Independence, string | null> = {
 /** One identity, so an idle overlay does not restart its animation. */
 const NO_VEHICLES: VehicleData[] = [];
 
-type Viewport = {zoom: number; center: [number, number]};
+type Viewport = {zoom: number; center: [number, number]; bearing: number; pitch: number};
 
 export function MapScreen() {
-  const styles = useStyles();
+  const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraRef>(null);
@@ -341,8 +341,8 @@ export function MapScreen() {
 
   const handleRegionDidChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
-      const {bounds, zoom, center} = event.nativeEvent;
-      setViewport({zoom, center});
+      const {bounds, zoom, center, bearing, pitch} = event.nativeEvent;
+      setViewport({zoom, center, bearing, pitch});
 
       if (placesTimer.current) {
         clearTimeout(placesTimer.current);
@@ -572,7 +572,7 @@ export function MapScreen() {
       select({
         title: result.title,
         subtitle: result.subtitle,
-        accent: '#6b7280',
+        accent: '#7b84a8',
         coordinates: result.center,
       });
       cameraRef.current?.easeTo({center: result.center, zoom: 17, duration: 600});
@@ -790,9 +790,12 @@ export function MapScreen() {
         style={styles.map}
         onTouchStart={handleMapTouchStart}
         onTouchMove={handleMapTouchMove}>
+        {/* Remounted when the look changes: swapping the style in place drops
+            our images on Android. The camera starts again where it was. */}
         <Map
+          key={theme.name}
           style={styles.map}
-          mapStyle={MAP_STYLES[theme.name]}
+          mapStyle={theme.mapStyle}
           onPress={handleMapPress}
           onDidFinishLoadingStyle={() => setMapReady(true)}
           onRegionDidChange={handleRegionDidChange}
@@ -812,7 +815,7 @@ export function MapScreen() {
           attributionPosition={{bottom: insets.bottom + EDGE, right: EDGE}}>
           <Camera
             ref={cameraRef}
-            initialViewState={{center: CHICAGO_CENTER, zoom: CHICAGO_ZOOM}}
+            initialViewState={viewport ?? {center: CHICAGO_CENTER, zoom: CHICAGO_ZOOM}}
             minZoom={MIN_ZOOM}
             maxZoom={MAX_ZOOM}
             maxBounds={CHICAGO_BOUNDS}
@@ -1016,7 +1019,8 @@ export function MapScreen() {
               style={styles.busButton}
               accessibilityRole="button"
               accessibilityLabel="Bus and train times">
-              <Text style={styles.busButtonText}>🚌 Bus & train times</Text>
+              <Image source={MAP_IMAGES['vehicle-bus']} style={styles.busButtonIcon} />
+              <Text style={styles.busButtonText}>Bus & train times</Text>
             </Pressable>
           )}
           <ThemeButton />
@@ -1126,10 +1130,10 @@ function sourceLabel(source: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-const useStyles = themed(colors =>
+const createStyles = (theme: Theme) =>
   StyleSheet.create({
     container: {flex: 1},
-    map: {flex: 1, backgroundColor: colors.mapBackground},
+    map: {flex: 1},
     topWrapper: {
       position: 'absolute',
       left: EDGE,
@@ -1138,25 +1142,25 @@ const useStyles = themed(colors =>
     },
     hint: {
       alignSelf: 'flex-start',
-      backgroundColor: colors.toast,
+      backgroundColor: theme.ink,
       borderRadius: 12,
       paddingVertical: 6,
       paddingHorizontal: 11,
     },
-    hintText: {fontSize: 12, color: colors.onToast, fontWeight: '500'},
+    hintText: {...ROUNDED, fontSize: 12, color: '#ffffff', fontWeight: '500'},
     locateWrapper: {position: 'absolute', right: EDGE, alignItems: 'flex-end', gap: 10},
     busButton: {
-      backgroundColor: colors.surface,
-      borderRadius: 22,
+      ...inked(theme),
+      backgroundColor: HIGHLIGHT,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      borderRadius: 24,
       paddingVertical: 12,
       paddingHorizontal: 16,
-      shadowColor: colors.shadow,
-      shadowOpacity: 0.18,
-      shadowRadius: 8,
-      shadowOffset: {width: 0, height: 2},
-      elevation: 4,
     },
-    busButtonText: {fontSize: 15, fontWeight: '600', color: colors.text},
+    busButtonText: {...ROUNDED, fontSize: 16, fontWeight: '800', color: ON_HIGHLIGHT},
+    busButtonIcon: {width: 18, height: 18, tintColor: ON_HIGHLIGHT},
     attributionWrapper: {position: 'absolute', left: EDGE, right: 56},
     cardWrapper: {
       position: 'absolute',
@@ -1164,5 +1168,4 @@ const useStyles = themed(colors =>
       right: 16,
       bottom: 0,
     },
-  }),
-);
+  });

@@ -56,15 +56,15 @@ export const LIVE_LAYERS: LayerKey[] = [
 ];
 
 export const LAYER_ACCENT: Record<LayerKey, string> = {
-  expressways: '#1d4ed8',
-  arterials: '#b45309',
-  transit: '#0f766e',
-  bus: '#0b7285',
-  metra: '#4c1d95',
-  landmarks: '#e4572e',
-  divvy: '#0b6bcb',
+  expressways: '#7486ff',
+  arterials: '#f0a92e',
+  transit: '#1fbf9c',
+  bus: '#0e84b0',
+  metra: '#8a5cf0',
+  landmarks: '#ff5f7e',
+  divvy: '#2f7df6',
   events: '#db2777',
-  neighborhoods: '#475569',
+  neighborhoods: '#7b84a8',
 };
 
 export const LAYER_LABEL: Record<LayerKey, string> = {

@@ -1,34 +1,35 @@
 import {StyleSheet} from 'react-native';
 
-import {themed} from '../theme/ThemeContext';
+import {ROUNDED, type Theme} from '../config/theme';
 
 /** What the bus and train questions share, so the two read as one panel. */
-export const useTimesStyles = themed(colors =>
+export const createTimesStyles = (theme: Theme) =>
   StyleSheet.create({
     input: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 10,
+      borderWidth: 2,
+      borderColor: theme.line,
+      backgroundColor: theme.fill,
+      borderRadius: 12,
       paddingHorizontal: 10,
       paddingVertical: 10,
+      ...ROUNDED,
       fontSize: 15,
-      color: colors.text,
+      color: theme.text,
     },
-    chipActive: {backgroundColor: colors.times},
-    chipText: {fontSize: 13, fontWeight: '500', color: colors.textBody},
-    chipTextActive: {color: colors.onTimes},
+    chipActive: {backgroundColor: theme.action},
+    chipText: {...ROUNDED, fontSize: 13, fontWeight: '600', color: theme.textSoft},
+    chipTextActive: {color: theme.onAction},
     button: {
-      backgroundColor: colors.primary,
-      borderRadius: 10,
+      backgroundColor: theme.action,
+      borderRadius: 12,
       paddingVertical: 11,
       alignItems: 'center',
     },
-    buttonText: {color: colors.onPrimary, fontSize: 15, fontWeight: '600'},
+    buttonText: {...ROUNDED, color: theme.onAction, fontSize: 15, fontWeight: '700'},
     answer: {gap: 3},
-    sentence: {fontSize: 15, lineHeight: 21, color: colors.text},
-    detail: {fontSize: 14, color: colors.muted},
-    delayed: {fontSize: 13, fontWeight: '600', color: colors.warning},
-    link: {fontSize: 14, fontWeight: '600', color: colors.link, paddingVertical: 4},
-    error: {fontSize: 13, color: colors.error},
-  }),
-);
+    sentence: {...ROUNDED, fontSize: 15, lineHeight: 21, color: theme.text},
+    detail: {...ROUNDED, fontSize: 14, color: theme.muted},
+    delayed: {...ROUNDED, fontSize: 13, fontWeight: '600', color: theme.warning},
+    link: {...ROUNDED, fontSize: 14, fontWeight: '700', color: theme.link, paddingVertical: 4},
+    error: {...ROUNDED, fontSize: 13, color: theme.error},
+  });

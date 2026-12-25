@@ -3,11 +3,11 @@ import {CTA_LINE_COLORS} from '@wm/shared';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 
 import type {VehicleData, VehicleMode} from '../../api/vehicles';
+import {LAYER_ACCENT} from '../../config/layers';
 import {FONT_BOLD} from '../../config/map';
 import {toPointCollection} from '../../lib/geo';
 import {glide} from '../../lib/tracking';
-import {lineColor} from '../../theme/palettes';
-import {useTheme} from '../../theme/ThemeContext';
+import {useTheme} from '../../config/theme';
 
 /** Most of the time between two reports, so vehicles keep moving. */
 const GLIDE_MS = 25_000;
@@ -25,17 +25,15 @@ type Props = {
  * next. No `beforeId`: they are what was asked for, so they draw on top.
  */
 export function VehicleOverlay({mode, vehicles}: Props) {
-  const {name, colors, accent} = useTheme();
+  const theme = useTheme();
   const shown = useGlide(vehicles);
   const collection = useMemo(
     () =>
       toPointCollection(
         shown.map(({route, destination, coordinates}) => {
-          const official = (CTA_LINE_COLORS as Record<string, string>)[route];
-          const trainColor = official ? lineColor(name, official) : accent.transit;
           const toward = destination ? `to ${destination}` : '';
           return {
-            color: mode === 'bus' ? accent.bus : trainColor,
+            color: mode === 'bus' ? LAYER_ACCENT.bus : lineColor(route),
             // A train's colour already says which line it is on.
             short: mode === 'bus' ? route : '',
             full: mode === 'bus' ? [route, toward].filter(Boolean).join(' ') : toward,
@@ -44,7 +42,7 @@ export function VehicleOverlay({mode, vehicles}: Props) {
         }),
         vehicle => vehicle.coordinates,
       ),
-    [accent, mode, name, shown],
+    [mode, shown],
   );
 
   if (shown.length === 0) {
@@ -60,11 +58,9 @@ export function VehicleOverlay({mode, vehicles}: Props) {
         source={source}
         paint={{
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 9, 14, 15],
-          // The icon is white, which bright neon would swallow: by night the
-          // colour is the ring instead.
-          'circle-color': name === 'neon' ? colors.surface : ['get', 'color'],
+          'circle-color': ['get', 'color'],
           'circle-stroke-width': 2.5,
-          'circle-stroke-color': name === 'neon' ? ['get', 'color'] : colors.pinRing,
+          'circle-stroke-color': theme.ink,
         }}
       />
       <Layer
@@ -92,14 +88,17 @@ export function VehicleOverlay({mode, vehicles}: Props) {
           'text-anchor': 'top',
         }}
         paint={{
-          'text-color': colors.label,
-          'text-halo-color': colors.halo,
+          'text-color': theme.label,
+          'text-halo-color': theme.halo,
           'text-halo-width': 1.8,
         }}
       />
     </GeoJSONSource>
   );
 }
+
+const lineColor = (line: string) =>
+  (CTA_LINE_COLORS as Record<string, string>)[line] ?? LAYER_ACCENT.transit;
 
 function useGlide(target: VehicleData[]): VehicleData[] {
   const [shown, setShown] = useState(target);

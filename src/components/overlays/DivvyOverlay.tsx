@@ -5,7 +5,6 @@ import {FONT_BOLD} from '../../config/map';
 import {useDivvy} from '../../api/hooks';
 import type {DivvyStation} from '../../api/types';
 import {EMPTY_COLLECTION, toPointCollection} from '../../lib/geo';
-import {useTheme} from '../../theme/ThemeContext';
 import type {OverlayPressHandler} from './types';
 
 const SOURCE_ID = 'divvy-stations';
@@ -23,7 +22,6 @@ type Props = {
  * hook rather than here.
  */
 export function DivvyOverlay({visible, onPress}: Props) {
-  const {colors, accent} = useTheme();
   const {data} = useDivvy({enabled: visible});
 
   const collection = useMemo(
@@ -54,10 +52,10 @@ export function DivvyOverlay({visible, onPress}: Props) {
             ['==', ['get', 'renting'], false], '#9ca3af',
             ['==', ['get', 'bikes'], 0], '#dc2626',
             ['<', ['get', 'bikes'], 3], '#f59e0b',
-            accent.divvy,
+            '#0b6bcb',
           ],
           'circle-stroke-width': 1.5,
-          'circle-stroke-color': colors.pinRing,
+          'circle-stroke-color': '#ffffff',
         }}
       />
       {/* The count itself, once the pins are big enough to hold a number. */}

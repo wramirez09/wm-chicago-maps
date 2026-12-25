@@ -1,14 +1,29 @@
-import {GeoJSONSource, Layer} from '@maplibre/maplibre-react-native';
+import {GeoJSONSource, Layer, type SymbolLayerSpecification} from '@maplibre/maplibre-react-native';
 import React from 'react';
 
-import {FONT_REGULAR} from '../../config/map';
+import {FONT_BOLD} from '../../config/map';
 import type {PlaceCollection} from '@wm/shared';
 
 import {EMPTY_COLLECTION} from '../../lib/geo';
-import {useTheme} from '../../theme/ThemeContext';
 import type {OverlayPressHandler} from './types';
+import {useTheme} from '../../config/theme';
 
 const SOURCE_ID = 'landmarks';
+
+/** A picture of the place where there is one, and a star for the rest. */
+const STICKER: NonNullable<SymbolLayerSpecification['layout']>['icon-image'] = [
+  'match',
+  ['get', 'name'],
+  'Cloud Gate', 'sticker-bean',
+  'Willis Tower', 'sticker-tower',
+  'Navy Pier', 'sticker-wheel',
+  'Wrigley Field', 'sticker-ball',
+  'Shedd Aquarium', 'sticker-fish',
+  'Garfield Park Conservatory', 'sticker-leaf',
+  ['Art Institute of Chicago', 'Museum of Contemporary Art'], 'sticker-art',
+  ['Field Museum', 'Museum of Science and Industry'], 'sticker-museum',
+  'sticker-star',
+];
 
 type Props = {
   visible: boolean;
@@ -22,7 +37,7 @@ type Props = {
  * while loading, like the other API-backed overlays.
  */
 export function LandmarkOverlay({visible, data, onPress}: Props) {
-  const {colors, accent} = useTheme();
+  const theme = useTheme();
   if (!visible) {
     return null;
   }
@@ -32,14 +47,14 @@ export function LandmarkOverlay({visible, data, onPress}: Props) {
   return (
     <GeoJSONSource id={SOURCE_ID} data={data ?? EMPTY_COLLECTION} onPress={onPress}>
       <Layer
-        id="landmarks-circle"
-        type="circle"
+        id="landmarks-sticker"
+        type="symbol"
         source={SOURCE_ID}
-        paint={{
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 5, 15, 11],
-          'circle-color': accent.landmarks,
-          'circle-stroke-width': 2,
-          'circle-stroke-color': colors.pinRing,
+        layout={{
+          'icon-image': STICKER,
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.5, 13, 0.85, 16, 1.2],
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
         }}
       />
       <Layer
@@ -49,15 +64,15 @@ export function LandmarkOverlay({visible, data, onPress}: Props) {
         minzoom={11}
         layout={{
           'text-field': ['get', 'name'],
-          'text-font': FONT_REGULAR,
+          'text-font': FONT_BOLD,
           'text-size': 12,
-          'text-offset': [0, 1.4],
+          'text-offset': [0, 1.6],
           'text-anchor': 'top',
           'text-allow-overlap': false,
         }}
         paint={{
-          'text-color': colors.landmarkLabel,
-          'text-halo-color': colors.halo,
+          'text-color': theme.label,
+          'text-halo-color': theme.halo,
           'text-halo-width': 1.4,
         }}
       />

@@ -7,7 +7,7 @@ import {
   requestLocationPermission,
 } from '../lib/device/location';
 import {nextRecenterMode, type RecenterMode} from '../lib/recenter';
-import {themed, useTheme} from '../theme/ThemeContext';
+import {inked, ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
 
 type Props = {
   mode: RecenterMode;
@@ -30,8 +30,8 @@ const LABELS: Record<RecenterMode, string> = {
  * still allows it, and is where a refusal or a missing fix is explained.
  */
 export function LocateButton({mode, onLocated, onModeChange}: Props) {
-  const styles = useStyles();
-  const {colors} = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
@@ -95,7 +95,7 @@ export function LocateButton({mode, onLocated, onModeChange}: Props) {
         accessibilityLabel={LABELS[mode]}
         accessibilityState={{selected: mode !== 'off', busy}}>
         {busy ? (
-          <ActivityIndicator size="small" color={colors.locate} />
+          <ActivityIndicator size="small" color={theme.link} />
         ) : mode === 'heading' ? (
           <HeadingIcon />
         ) : (
@@ -112,9 +112,9 @@ export function LocateButton({mode, onLocated, onModeChange}: Props) {
  * Views so it needs no icon font or asset.
  */
 function CrosshairIcon({active}: {active: boolean}) {
-  const styles = useStyles();
-  const {colors} = useTheme();
-  const color = active ? colors.locate : colors.locateIdle;
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
+  const color = active ? theme.link : theme.muted;
   return (
     <View testID={active ? 'icon-follow' : 'icon-off'} style={styles.icon}>
       <View style={[styles.tick, styles.tickTop, {backgroundColor: color}]} />
@@ -130,7 +130,7 @@ function CrosshairIcon({active}: {active: boolean}) {
 
 /** Compass mode: a blue arrow pointing up, like Google's navigation arrow. */
 function HeadingIcon() {
-  const styles = useStyles();
+  const styles = useThemedStyles(createStyles);
   return (
     <View testID="icon-heading" style={styles.icon}>
       <View style={styles.arrow} />
@@ -141,21 +141,16 @@ function HeadingIcon() {
 const ICON = 22;
 const RING = 14;
 
-const useStyles = themed(colors =>
+const createStyles = (theme: Theme) =>
   StyleSheet.create({
     wrapper: {alignItems: 'flex-end', gap: 8},
     button: {
       width: 48,
       height: 48,
       borderRadius: 24,
-      backgroundColor: colors.surface,
+      ...inked(theme),
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: colors.shadow,
-      shadowOpacity: 0.18,
-      shadowRadius: 8,
-      shadowOffset: {width: 0, height: 2},
-      elevation: 4,
     },
     icon: {
       width: ICON,
@@ -171,7 +166,7 @@ const useStyles = themed(colors =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    dot: {width: 6, height: 6, borderRadius: 3, backgroundColor: colors.locate},
+    dot: {width: 6, height: 6, borderRadius: 3, backgroundColor: theme.link},
     tick: {position: 'absolute', width: 2, height: 4, left: (ICON - 2) / 2},
     tickTop: {top: 0},
     tickBottom: {bottom: 0},
@@ -188,15 +183,14 @@ const useStyles = themed(colors =>
       borderBottomWidth: 18,
       borderLeftColor: 'transparent',
       borderRightColor: 'transparent',
-      borderBottomColor: colors.locate,
+      borderBottomColor: theme.link,
     },
     message: {
       maxWidth: 220,
-      backgroundColor: colors.toast,
+      backgroundColor: theme.ink,
       borderRadius: 10,
       paddingVertical: 7,
       paddingHorizontal: 10,
     },
-    messageText: {fontSize: 12, color: colors.onToast},
-  }),
-);
+    messageText: {...ROUNDED, fontSize: 12, color: '#ffffff'},
+  });

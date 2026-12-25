@@ -18,8 +18,8 @@ import {
   runsDirection,
 } from '../api/nextBus';
 import {nearMe} from '../lib/device/nearMe';
-import {useTimesStyles} from './timesStyles';
-import {themed, useTheme} from '../theme/ThemeContext';
+import {createTimesStyles} from './timesStyles';
+import {ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
 
 type Props = {
   /** Hidden rather than unmounted, so the last answer is there on return. */
@@ -52,9 +52,9 @@ const DIRECTION_NAMES: Record<string, string> = {
  * way. An empty "where" means the closest stop to the user.
  */
 export function BusTimes({visible, directions, onShowStop, onAnswer}: Props) {
-  const styles = useStyles();
-  const timesStyles = useTimesStyles();
-  const {name, colors} = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const timesStyles = useThemedStyles(createTimesStyles);
+  const theme = useTheme();
   const [route, setRoute] = useState('');
   const [place, setPlace] = useState('');
   const [picked, setPicked] = useState<BusDirection | undefined>();
@@ -135,8 +135,7 @@ export function BusTimes({visible, directions, onShowStop, onAnswer}: Props) {
             reset();
           }}
           placeholder="Bus, e.g. 22"
-          placeholderTextColor={colors.muted}
-          keyboardAppearance={name === 'neon' ? 'dark' : 'default'}
+          placeholderTextColor={theme.muted}
           accessibilityLabel="Bus number"
           autoCapitalize="characters"
           autoCorrect={false}
@@ -151,8 +150,7 @@ export function BusTimes({visible, directions, onShowStop, onAnswer}: Props) {
             reset();
           }}
           placeholder="Near me, or Clark & Belmont"
-          placeholderTextColor={colors.muted}
-          keyboardAppearance={name === 'neon' ? 'dark' : 'default'}
+          placeholderTextColor={theme.muted}
           accessibilityLabel="Stop or cross streets. Leave empty for the closest stop"
           autoCapitalize="words"
           autoCorrect={false}
@@ -194,7 +192,7 @@ export function BusTimes({visible, directions, onShowStop, onAnswer}: Props) {
         accessibilityLabel="Get bus times"
         accessibilityState={{disabled: !ready || loading, busy: loading}}>
         {loading ? (
-          <ActivityIndicator size="small" color={colors.onPrimary} />
+          <ActivityIndicator size="small" color={theme.onAction} />
         ) : (
           <Text style={timesStyles.buttonText}>Get bus times</Text>
         )}
@@ -217,8 +215,8 @@ function Answer({
   directions?: RouteDirections;
   onShowStop: Props['onShowStop'];
 }) {
-  const styles = useStyles();
-  const timesStyles = useTimesStyles();
+  const styles = useThemedStyles(createStyles);
+  const timesStyles = useThemedStyles(createTimesStyles);
   const minutes = answer.minutes ?? [];
   if (answer.kind !== 'ARRIVALS' || minutes.length === 0) {
     const asked = answer.routeId ?? route;
@@ -268,7 +266,7 @@ function Answer({
   );
 }
 
-const useStyles = themed(colors =>
+const createStyles = (theme: Theme) =>
   StyleSheet.create({
     fields: {flexDirection: 'row', gap: 8},
     routeInput: {width: 112},
@@ -279,11 +277,10 @@ const useStyles = themed(colors =>
       alignItems: 'center',
       borderRadius: 14,
       paddingVertical: 7,
-      backgroundColor: colors.sunken,
+      backgroundColor: theme.fill,
     },
     buttonDisabled: {opacity: 0.4},
     times: {flexDirection: 'row', alignItems: 'baseline', gap: 8, marginVertical: 2},
-    next: {fontSize: 26, fontWeight: '700', color: colors.times},
-    later: {fontSize: 15, color: colors.textBody},
-  }),
-);
+    next: {...ROUNDED, fontSize: 26, fontWeight: '800', color: theme.link},
+    later: {...ROUNDED, fontSize: 15, color: theme.textSoft},
+  });

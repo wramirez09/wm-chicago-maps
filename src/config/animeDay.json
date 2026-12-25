@@ -21,7 +21,7 @@
       "id": "background",
       "type": "background",
       "paint": {
-        "background-color": "#0e0b22"
+        "background-color": "#e6f6df"
       }
     },
     {
@@ -64,7 +64,7 @@
         false
       ],
       "paint": {
-        "fill-color": "#0b2f33"
+        "fill-color": "#58cf67"
       }
     },
     {
@@ -85,10 +85,20 @@
         false
       ],
       "paint": {
-        "line-color": "#12b886",
-        "line-dasharray": [
-          1,
-          1.5
+        "line-color": "#26245c",
+        "line-width": [
+          "interpolate",
+          [
+            "exponential",
+            1.4
+          ],
+          [
+            "zoom"
+          ],
+          9,
+          0.4,
+          14,
+          1.8
         ]
       }
     },
@@ -107,7 +117,7 @@
         "residential"
       ],
       "paint": {
-        "fill-color": "#130f2b"
+        "fill-color": "#d8f0d3"
       }
     },
     {
@@ -124,7 +134,7 @@
         "wood"
       ],
       "paint": {
-        "fill-color": "#0b2f33"
+        "fill-color": "#58cf67"
       }
     },
     {
@@ -141,8 +151,48 @@
         "grass"
       ],
       "paint": {
-        "fill-color": "#0b2f33"
+        "fill-color": "#58cf67"
       }
+    },
+    {
+      "id": "park_trees",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "park",
+      "filter": [
+        "match",
+        [
+          "geometry-type"
+        ],
+        [
+          "MultiPolygon",
+          "Polygon"
+        ],
+        true,
+        false
+      ],
+      "paint": {
+        "fill-pattern": "anime-trees-day"
+      },
+      "minzoom": 11
+    },
+    {
+      "id": "wood_trees",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "landcover",
+      "filter": [
+        "==",
+        [
+          "get",
+          "class"
+        ],
+        "wood"
+      ],
+      "paint": {
+        "fill-pattern": "anime-trees-day"
+      },
+      "minzoom": 11
     },
     {
       "id": "landcover_ice",
@@ -158,7 +208,7 @@
         "ice"
       ],
       "paint": {
-        "fill-color": "#130f2b"
+        "fill-color": "#d8f0d3"
       }
     },
     {
@@ -177,7 +227,7 @@
       ],
       "paint": {
         "fill-antialias": true,
-        "fill-opacity": 0.12,
+        "fill-opacity": 0.8,
         "fill-pattern": "wetland_bg_11",
         "fill-translate-anchor": "map"
       }
@@ -196,7 +246,7 @@
         "pitch"
       ],
       "paint": {
-        "fill-color": "#0b2f33"
+        "fill-color": "#58cf67"
       }
     },
     {
@@ -213,7 +263,7 @@
         "track"
       ],
       "paint": {
-        "fill-color": "#0b2f33"
+        "fill-color": "#58cf67"
       }
     },
     {
@@ -230,7 +280,7 @@
         "cemetery"
       ],
       "paint": {
-        "fill-color": "#0b2f33"
+        "fill-color": "#58cf67"
       }
     },
     {
@@ -247,7 +297,7 @@
         "hospital"
       ],
       "paint": {
-        "fill-color": "#35173a"
+        "fill-color": "#ffd3df"
       }
     },
     {
@@ -264,7 +314,7 @@
         "school"
       ],
       "paint": {
-        "fill-color": "#241a4d"
+        "fill-color": "#dcd6ff"
       }
     },
     {
@@ -281,7 +331,7 @@
         "tunnel"
       ],
       "paint": {
-        "line-color": "#06203f",
+        "line-color": "#2fbcf7",
         "line-dasharray": [
           3,
           3
@@ -344,7 +394,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#06203f",
+        "line-color": "#2fbcf7",
         "line-width": [
           "interpolate",
           [
@@ -389,7 +439,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#06203f",
+        "line-color": "#2fbcf7",
         "line-width": [
           "interpolate",
           [
@@ -420,7 +470,7 @@
         "tunnel"
       ],
       "paint": {
-        "fill-color": "#06203f"
+        "fill-color": "#2fbcf7"
       }
     },
     {
@@ -437,9 +487,82 @@
         "tunnel"
       ],
       "paint": {
-        "fill-pattern": "cartoon-waves",
-        "fill-opacity": 0.12
+        "fill-pattern": "anime-waves-day"
       }
+    },
+    {
+      "id": "water_band",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "water",
+      "filter": [
+        "all",
+        [
+          "!=",
+          [
+            "get",
+            "brunnel"
+          ],
+          "tunnel"
+        ],
+        [
+          "in",
+          [
+            "get",
+            "class"
+          ],
+          [
+            "literal",
+            [
+              "lake",
+              "ocean"
+            ]
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "#a6f1ff",
+        "line-width": 6.5,
+        "line-offset": 3.25
+      },
+      "minzoom": 10
+    },
+    {
+      "id": "water_foam",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "water",
+      "filter": [
+        "all",
+        [
+          "!=",
+          [
+            "get",
+            "brunnel"
+          ],
+          "tunnel"
+        ],
+        [
+          "in",
+          [
+            "get",
+            "class"
+          ],
+          [
+            "literal",
+            [
+              "lake",
+              "ocean"
+            ]
+          ]
+        ]
+      ],
+      "paint": {
+        "line-color": "#ffffff",
+        "line-width": 3,
+        "line-offset": 1.5
+      },
+      "minzoom": 10
     },
     {
       "id": "water_outline",
@@ -455,7 +578,7 @@
         "tunnel"
       ],
       "paint": {
-        "line-color": "#00d5ff",
+        "line-color": "#26245c",
         "line-width": [
           "interpolate",
           [
@@ -488,7 +611,7 @@
         "sand"
       ],
       "paint": {
-        "fill-color": "#2b2440"
+        "fill-color": "#ffe7a8"
       }
     },
     {
@@ -510,7 +633,7 @@
         false
       ],
       "paint": {
-        "fill-color": "#1b1738"
+        "fill-color": "#e3e6fa"
       }
     },
     {
@@ -543,7 +666,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#4a4085",
+        "line-color": "#ffffff",
         "line-width": [
           "interpolate",
           [
@@ -590,7 +713,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#4a4085",
+        "line-color": "#ffffff",
         "line-width": [
           "interpolate",
           [
@@ -644,7 +767,7 @@
         "line-cap": "butt"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#26245c",
         "line-width": [
           "interpolate",
           [
@@ -697,7 +820,7 @@
         "line-cap": "butt"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#a9c4b4",
         "line-width": [
           "interpolate",
           [
@@ -743,7 +866,7 @@
         "line-cap": "butt"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#26245c",
         "line-width": [
           "interpolate",
           [
@@ -796,7 +919,7 @@
         "line-cap": "butt"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#a9c4b4",
         "line-width": [
           "interpolate",
           [
@@ -862,7 +985,7 @@
         "line-cap": "butt"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#7f97ad",
         "line-width": [
           "interpolate",
           [
@@ -917,7 +1040,7 @@
         "line-cap": "butt"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#26245c",
         "line-width": [
           "interpolate",
           [
@@ -975,7 +1098,7 @@
         "line-cap": "butt"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#26245c",
         "line-width": [
           "interpolate",
           [
@@ -1038,7 +1161,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#4a4085",
+        "line-color": "#ffffff",
         "line-dasharray": [
           1,
           0.75
@@ -1096,7 +1219,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#c4289e",
+        "line-color": "#8fa0ff",
         "line-width": [
           "interpolate",
           [
@@ -1149,7 +1272,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#262049",
+        "line-color": "#ffffff",
         "line-width": [
           "interpolate",
           [
@@ -1195,7 +1318,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#5a45b8",
+        "line-color": "#fff27a",
         "line-width": [
           "interpolate",
           [
@@ -1247,7 +1370,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#2e2759",
+        "line-color": "#ffffff",
         "line-width": [
           "interpolate",
           [
@@ -1300,7 +1423,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#40347f",
+        "line-color": "#ffffff",
         "line-width": [
           "interpolate",
           [
@@ -1355,7 +1478,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#5a45b8",
+        "line-color": "#fff27a",
         "line-width": [
           "interpolate",
           [
@@ -1413,7 +1536,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#c4289e",
+        "line-color": "#8fa0ff",
         "line-width": [
           "interpolate",
           [
@@ -1463,7 +1586,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#5d5590",
+        "line-color": "#8b8cad",
         "line-width": [
           "interpolate",
           [
@@ -1507,7 +1630,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#5d5590",
+        "line-color": "#8b8cad",
         "line-dasharray": [
           0.2,
           8
@@ -1559,7 +1682,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#5d5590",
+        "line-color": "#8b8cad",
         "line-width": [
           "interpolate",
           [
@@ -1603,7 +1726,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#5d5590",
+        "line-color": "#8b8cad",
         "line-dasharray": [
           0.2,
           8
@@ -1645,7 +1768,7 @@
       ],
       "paint": {
         "fill-pattern": "pedestrian_polygon",
-        "fill-opacity": 0.12
+        "fill-opacity": 1
       }
     },
     {
@@ -1691,7 +1814,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#26245c",
         "line-width": [
           "interpolate",
           [
@@ -1749,7 +1872,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#a9c4b4",
         "line-width": [
           "interpolate",
           [
@@ -1817,7 +1940,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#26245c",
         "line-width": [
           "interpolate",
           [
@@ -1894,7 +2017,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#a9c4b4",
         "line-width": [
           "interpolate",
           [
@@ -1973,7 +2096,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#7f97ad",
         "line-width": [
           "interpolate",
           [
@@ -2033,7 +2156,7 @@
         "line-cap": "butt"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#26245c",
         "line-width": [
           "interpolate",
           [
@@ -2097,7 +2220,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#26245c",
         "line-width": [
           "interpolate",
           [
@@ -2169,7 +2292,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#4a4085",
+        "line-color": "#ffffff",
         "line-dasharray": [
           1,
           0.7
@@ -2233,7 +2356,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#c4289e",
+        "line-color": "#8fa0ff",
         "line-width": [
           "interpolate",
           [
@@ -2291,7 +2414,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#262049",
+        "line-color": "#ffffff",
         "line-width": [
           "interpolate",
           [
@@ -2359,7 +2482,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#5a45b8",
+        "line-color": "#fff27a",
         "line-width": [
           "interpolate",
           [
@@ -2428,7 +2551,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#2e2759",
+        "line-color": "#ffffff",
         "line-width": [
           "interpolate",
           [
@@ -2486,7 +2609,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#40347f",
+        "line-color": "#ffffff",
         "line-width": [
           "interpolate",
           [
@@ -2546,7 +2669,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#5a45b8",
+        "line-color": "#fff27a",
         "line-width": [
           "interpolate",
           [
@@ -2610,7 +2733,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#c4289e",
+        "line-color": "#8fa0ff",
         "line-width": [
           "interpolate",
           [
@@ -2661,7 +2784,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#5d5590",
+        "line-color": "#8b8cad",
         "line-width": [
           "interpolate",
           [
@@ -2710,7 +2833,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#5d5590",
+        "line-color": "#8b8cad",
         "line-dasharray": [
           0.2,
           8
@@ -2763,7 +2886,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#5d5590",
+        "line-color": "#8b8cad",
         "line-width": [
           "interpolate",
           [
@@ -2812,7 +2935,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#5d5590",
+        "line-color": "#8b8cad",
         "line-dasharray": [
           0.2,
           8
@@ -2911,7 +3034,7 @@
         "line-cap": "butt"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#26245c",
         "line-width": [
           "interpolate",
           [
@@ -2964,7 +3087,7 @@
         "line-cap": "butt"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#a9c4b4",
         "line-width": [
           "interpolate",
           [
@@ -3010,7 +3133,7 @@
         "line-cap": "butt"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#26245c",
         "line-width": [
           "interpolate",
           [
@@ -3063,7 +3186,7 @@
         "line-cap": "butt"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#a9c4b4",
         "line-width": [
           "interpolate",
           [
@@ -3137,7 +3260,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#a9c4b4",
         "line-dasharray": [
           1,
           0
@@ -3192,7 +3315,7 @@
         "line-cap": "butt"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#7f97ad",
         "line-width": [
           "interpolate",
           [
@@ -3247,7 +3370,7 @@
         "line-cap": "butt"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#26245c",
         "line-width": [
           "interpolate",
           [
@@ -3305,7 +3428,7 @@
         "line-cap": "butt"
       },
       "paint": {
-        "line-color": "#0e0b22",
+        "line-color": "#26245c",
         "line-width": [
           "interpolate",
           [
@@ -3368,7 +3491,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#4a4085",
+        "line-color": "#ffffff",
         "line-dasharray": [
           1,
           0.3
@@ -3426,7 +3549,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#c4289e",
+        "line-color": "#8fa0ff",
         "line-width": [
           "interpolate",
           [
@@ -3479,7 +3602,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#262049",
+        "line-color": "#ffffff",
         "line-width": [
           "interpolate",
           [
@@ -3525,7 +3648,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#5a45b8",
+        "line-color": "#fff27a",
         "line-width": [
           "interpolate",
           [
@@ -3577,7 +3700,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#2e2759",
+        "line-color": "#ffffff",
         "line-width": [
           "interpolate",
           [
@@ -3630,7 +3753,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#40347f",
+        "line-color": "#ffffff",
         "line-width": [
           "interpolate",
           [
@@ -3685,7 +3808,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#5a45b8",
+        "line-color": "#fff27a",
         "line-width": [
           "interpolate",
           [
@@ -3743,7 +3866,7 @@
         "line-cap": "round"
       },
       "paint": {
-        "line-color": "#c4289e",
+        "line-color": "#8fa0ff",
         "line-width": [
           "interpolate",
           [
@@ -3789,7 +3912,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#5d5590",
+        "line-color": "#8b8cad",
         "line-width": [
           "interpolate",
           [
@@ -3833,7 +3956,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#5d5590",
+        "line-color": "#8b8cad",
         "line-dasharray": [
           0.2,
           8
@@ -3881,7 +4004,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#5d5590",
+        "line-color": "#8b8cad",
         "line-width": [
           "interpolate",
           [
@@ -3925,7 +4048,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#5d5590",
+        "line-color": "#8b8cad",
         "line-dasharray": [
           0.2,
           8
@@ -3956,8 +4079,8 @@
       "minzoom": 13,
       "maxzoom": 14,
       "paint": {
-        "fill-color": "#1f1a44",
-        "fill-outline-color": "#0e0b22"
+        "fill-color": "#ffc9d9",
+        "fill-outline-color": "#26245c"
       }
     },
     {
@@ -3979,32 +4102,35 @@
           "render_min_height"
         ],
         "fill-extrusion-color": [
-          "interpolate",
+          "match",
           [
-            "linear"
-          ],
-          [
-            "coalesce",
+            "%",
             [
-              "get",
-              "render_height"
+              "round",
+              [
+                "coalesce",
+                [
+                  "get",
+                  "render_height"
+                ],
+                0
+              ]
             ],
-            0
+            4
           ],
           0,
-          "#231c52",
-          60,
-          "#5a2ca0",
-          150,
-          "#c030c8",
-          300,
-          "#22e3ff"
+          "#ffc9d9",
+          1,
+          "#bcd2ff",
+          2,
+          "#ffe28a",
+          "#b5efdf"
         ],
         "fill-extrusion-height": [
           "get",
           "render_height"
         ],
-        "fill-extrusion-opacity": 0.8,
+        "fill-extrusion-opacity": 1,
         "fill-extrusion-vertical-gradient": true
       }
     },
@@ -4068,7 +4194,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#6a5fa8",
+        "line-color": "hsl(0,0%,70%)",
         "line-dasharray": [
           1,
           1
@@ -4133,7 +4259,7 @@
         "line-join": "round"
       },
       "paint": {
-        "line-color": "#6a5fa8",
+        "line-color": "hsl(248,1%,41%)",
         "line-opacity": [
           "interpolate",
           [
@@ -4189,7 +4315,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#6a5fa8",
+        "line-color": "hsl(248,1%,41%)",
         "line-dasharray": [
           1,
           2
@@ -4270,8 +4396,8 @@
         "text-size": 14
       },
       "paint": {
-        "text-color": "#6fdcff",
-        "text-halo-color": "#0e0b22",
+        "text-color": "#0b5a94",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2,
         "text-halo-blur": 0
       }
@@ -4344,8 +4470,8 @@
         ]
       },
       "paint": {
-        "text-color": "#6fdcff",
-        "text-halo-color": "#0e0b22",
+        "text-color": "#0b5a94",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2,
         "text-halo-blur": 0
       }
@@ -4408,8 +4534,8 @@
         "text-size": 14
       },
       "paint": {
-        "text-color": "#6fdcff",
-        "text-halo-color": "#0e0b22",
+        "text-color": "#0b5a94",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2,
         "text-halo-blur": 0
       }
@@ -4505,9 +4631,9 @@
         "text-size": 12
       },
       "paint": {
-        "text-color": "#ddd6ff",
+        "text-color": "#26245c",
         "text-halo-blur": 0,
-        "text-halo-color": "#0e0b22",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2
       }
     },
@@ -4610,9 +4736,9 @@
         "text-size": 12
       },
       "paint": {
-        "text-color": "#ddd6ff",
+        "text-color": "#26245c",
         "text-halo-blur": 0,
-        "text-halo-color": "#0e0b22",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2
       }
     },
@@ -4715,9 +4841,9 @@
         "text-size": 12
       },
       "paint": {
-        "text-color": "#ddd6ff",
+        "text-color": "#26245c",
         "text-halo-blur": 0,
-        "text-halo-color": "#0e0b22",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2
       }
     },
@@ -4791,9 +4917,9 @@
         "text-size": 12
       },
       "paint": {
-        "text-color": "#ddd6ff",
+        "text-color": "#26245c",
         "text-halo-blur": 0,
-        "text-halo-color": "#0e0b22",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2
       }
     },
@@ -4862,8 +4988,8 @@
         ]
       },
       "paint": {
-        "text-color": "#ddd6ff",
-        "text-halo-color": "#0e0b22",
+        "text-color": "#26245c",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2,
         "text-halo-blur": 0
       }
@@ -4954,10 +5080,10 @@
         ]
       },
       "paint": {
-        "text-color": "#ddd6ff",
+        "text-color": "#26245c",
         "text-halo-blur": 0,
         "text-halo-width": 2,
-        "text-halo-color": "#0e0b22"
+        "text-halo-color": "#ffffff"
       }
     },
     {
@@ -5032,10 +5158,10 @@
         ]
       },
       "paint": {
-        "text-color": "#ddd6ff",
+        "text-color": "#26245c",
         "text-halo-blur": 0,
         "text-halo-width": 2,
-        "text-halo-color": "#0e0b22"
+        "text-halo-color": "#ffffff"
       }
     },
     {
@@ -5339,9 +5465,9 @@
         "text-size": 12
       },
       "paint": {
-        "text-color": "#ddd6ff",
+        "text-color": "#26245c",
         "text-halo-blur": 0,
-        "text-halo-color": "#0e0b22",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2
       }
     },
@@ -5420,9 +5546,9 @@
         "text-transform": "uppercase"
       },
       "paint": {
-        "text-color": "#ddd6ff",
+        "text-color": "#26245c",
         "text-halo-blur": 0,
-        "text-halo-color": "#0e0b22",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2
       }
     },
@@ -5504,9 +5630,9 @@
         ]
       },
       "paint": {
-        "text-color": "#ddd6ff",
+        "text-color": "#26245c",
         "text-halo-blur": 0,
-        "text-halo-color": "#0e0b22",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2
       }
     },
@@ -5588,9 +5714,9 @@
         ]
       },
       "paint": {
-        "text-color": "#ff7ae1",
+        "text-color": "#d61f5c",
         "text-halo-blur": 0,
-        "text-halo-color": "#0e0b22",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2
       }
     },
@@ -5661,9 +5787,9 @@
         "text-transform": "uppercase"
       },
       "paint": {
-        "text-color": "#ddd6ff",
+        "text-color": "#26245c",
         "text-halo-blur": 0,
-        "text-halo-color": "#0e0b22",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2
       }
     },
@@ -5762,9 +5888,9 @@
         ]
       },
       "paint": {
-        "text-color": "#ff7ae1",
+        "text-color": "#d61f5c",
         "text-halo-blur": 0,
-        "text-halo-color": "#0e0b22",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2
       }
     },
@@ -5863,9 +5989,9 @@
         ]
       },
       "paint": {
-        "text-color": "#ff7ae1",
+        "text-color": "#d61f5c",
         "text-halo-blur": 0,
-        "text-halo-color": "#0e0b22",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2
       }
     },
@@ -5945,9 +6071,9 @@
         ]
       },
       "paint": {
-        "text-color": "#ddd6ff",
+        "text-color": "#26245c",
         "text-halo-blur": 0,
-        "text-halo-color": "#0e0b22",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2
       }
     },
@@ -6026,9 +6152,9 @@
         ]
       },
       "paint": {
-        "text-color": "#ddd6ff",
+        "text-color": "#26245c",
         "text-halo-blur": 0,
-        "text-halo-color": "#0e0b22",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2
       }
     },
@@ -6107,12 +6233,22 @@
         ]
       },
       "paint": {
-        "text-color": "#ddd6ff",
+        "text-color": "#26245c",
         "text-halo-blur": 0,
-        "text-halo-color": "#0e0b22",
+        "text-halo-color": "#ffffff",
         "text-halo-width": 2
       }
     }
   ],
-  "name": "Chicago Neon Night"
+  "name": "Chicago Anime Day",
+  "light": {
+    "anchor": "viewport",
+    "color": "#ffffff",
+    "intensity": 0.45,
+    "position": [
+      1.3,
+      210,
+      40
+    ]
+  }
 }

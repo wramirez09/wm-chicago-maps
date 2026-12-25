@@ -1,13 +1,12 @@
 import {GeoJSONSource, Layer} from '@maplibre/maplibre-react-native';
 import React from 'react';
 
+import {LAYER_ACCENT} from '../../config/layers';
 import {FONT_REGULAR, LABEL_ANCHOR_LAYER_ID} from '../../config/map';
 import type {MetraLineCollection, MetraStationCollection} from '../../api/types';
 import {EMPTY_COLLECTION} from '../../lib/geo';
-import {useTheme} from '../../theme/ThemeContext';
-import {underline} from './glow';
-import {useLineColor} from './useLineColor';
 import type {OverlayPressHandler} from './types';
+import {useTheme} from '../../config/theme';
 
 const LINE_SOURCE_ID = 'metra-lines';
 const STATION_SOURCE_ID = 'metra-stations';
@@ -29,8 +28,7 @@ type Props = {
  * stops they can show from the same zoom as the line itself.
  */
 export function MetraOverlay({visible, lines, stations, onPress}: Props) {
-  const {name, colors, accent} = useTheme();
-  const color = useLineColor(lines);
+  const theme = useTheme();
   if (!visible) {
     return null;
   }
@@ -47,7 +45,10 @@ export function MetraOverlay({visible, lines, stations, onPress}: Props) {
           source={LINE_SOURCE_ID}
           beforeId={LABEL_ANCHOR_LAYER_ID}
           layout={{'line-cap': 'butt', 'line-join': 'round'}}
-          paint={underline(name, colors.halo, color, [10, 2.5, 16, 7])}
+          paint={{
+            'line-color': theme.halo,
+            'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 10, 2.5, 16, 7],
+          }}
         />
         <Layer
           id="metra-lines-line"
@@ -56,7 +57,7 @@ export function MetraOverlay({visible, lines, stations, onPress}: Props) {
           beforeId={LABEL_ANCHOR_LAYER_ID}
           layout={{'line-cap': 'butt', 'line-join': 'round'}}
           paint={{
-            'line-color': color,
+            'line-color': ['get', 'color'],
             'line-dasharray': [2, 1.5],
             'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 10, 1.2, 16, 4],
           }}
@@ -77,9 +78,9 @@ export function MetraOverlay({visible, lines, stations, onPress}: Props) {
           minzoom={11}
           paint={{
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.5, 16, 6],
-            'circle-color': accent.metra,
+            'circle-color': LAYER_ACCENT.metra,
             'circle-stroke-width': 1.5,
-            'circle-stroke-color': colors.pinRing,
+            'circle-stroke-color': '#ffffff',
           }}
         />
         <Layer
@@ -96,8 +97,8 @@ export function MetraOverlay({visible, lines, stations, onPress}: Props) {
             'text-anchor': 'top',
           }}
           paint={{
-            'text-color': accent.metra,
-            'text-halo-color': colors.halo,
+            'text-color': theme.label,
+            'text-halo-color': theme.halo,
             'text-halo-width': 1.4,
           }}
         />

@@ -20,8 +20,7 @@ import {
   type SearchSources,
   searchLocations,
 } from '../search/searchIndex';
-import {themed, useTheme} from '../theme/ThemeContext';
-import {themeAccent} from '../theme/palettes';
+import {inked, ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
 
 /** Height of the search field itself, excluding the results dropdown. */
 export const SEARCH_FIELD_HEIGHT = 44;
@@ -42,8 +41,8 @@ type Props = {
 };
 
 export function SearchBar({onSelect, onSelectAddress}: Props) {
-  const styles = useStyles();
-  const {name, colors} = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   // `TextInput` as a type is the props type in RN 0.87; the instance type (the
@@ -144,8 +143,7 @@ export function SearchBar({onSelect, onSelectAddress}: Props) {
           onChangeText={setQuery}
           onFocus={() => setFocused(true)}
           placeholder="Search streets, stations, landmarks"
-          placeholderTextColor={colors.faint}
-          keyboardAppearance={name === 'neon' ? 'dark' : 'default'}
+          placeholderTextColor={theme.muted}
           returnKeyType="search"
           autoCorrect={false}
           autoCapitalize="words"
@@ -182,7 +180,7 @@ export function SearchBar({onSelect, onSelectAddress}: Props) {
                 style={[styles.row, index > 0 && styles.rowDivided]}
                 accessibilityRole="button"
                 accessibilityLabel={`${result.title}, ${result.subtitle}`}>
-                <View style={[styles.swatch, {backgroundColor: themeAccent(name, result.accent)}]} />
+                <View style={[styles.swatch, {backgroundColor: result.accent}]} />
                 <View style={styles.rowText}>
                   <Text style={styles.rowTitle} numberOfLines={1}>
                     {result.title}
@@ -218,7 +216,7 @@ export function SearchBar({onSelect, onSelectAddress}: Props) {
             ))}
             {searching ? (
               <View style={[styles.searching, results.length > 0 && styles.rowDivided]}>
-                <ActivityIndicator size="small" color={colors.faint} />
+                <ActivityIndicator size="small" color={theme.muted} />
               </View>
             ) : null}
           </ScrollView>
@@ -238,37 +236,27 @@ export function SearchBar({onSelect, onSelectAddress}: Props) {
   );
 }
 
-const useStyles = themed(colors =>
+const createStyles = (theme: Theme) =>
   StyleSheet.create({
     wrapper: {gap: 8},
     field: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-      backgroundColor: colors.surface,
-      borderRadius: 12,
+      ...inked(theme),
+      borderRadius: 22,
       paddingHorizontal: 12,
       height: SEARCH_FIELD_HEIGHT,
-      shadowColor: colors.shadow,
-      shadowOpacity: 0.16,
-      shadowRadius: 8,
-      shadowOffset: {width: 0, height: 2},
-      elevation: 4,
     },
-    icon: {fontSize: 19, color: colors.muted},
-    input: {flex: 1, fontSize: 15, color: colors.text, padding: 0},
-    clear: {fontSize: 15, color: colors.faint},
+    icon: {...ROUNDED, fontSize: 19, color: theme.link},
+    input: {flex: 1, ...ROUNDED, fontSize: 15, color: theme.text, padding: 0},
+    clear: {...ROUNDED, fontSize: 15, color: theme.muted},
     results: {
-      backgroundColor: colors.surface,
-      borderRadius: 12,
+      ...inked(theme),
+      borderRadius: 18,
       // Tall enough for a useful list, short enough to leave map visible.
       maxHeight: 264,
       overflow: 'hidden',
-      shadowColor: colors.shadow,
-      shadowOpacity: 0.16,
-      shadowRadius: 8,
-      shadowOffset: {width: 0, height: 2},
-      elevation: 4,
     },
     row: {
       flexDirection: 'row',
@@ -277,23 +265,22 @@ const useStyles = themed(colors =>
       paddingVertical: 10,
       paddingHorizontal: 12,
     },
-    rowDivided: {borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider},
+    rowDivided: {borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line},
     swatch: {width: 4, height: 28, borderRadius: 2},
     rowText: {flex: 1},
-    rowTitle: {fontSize: 15, color: colors.text, fontWeight: '500'},
-    rowSubtitle: {marginTop: 1, fontSize: 12, color: colors.muted},
-    empty: {padding: 14, fontSize: 13, color: colors.muted, lineHeight: 18},
+    rowTitle: {...ROUNDED, fontSize: 15, color: theme.text, fontWeight: '700'},
+    rowSubtitle: {marginTop: 1, ...ROUNDED, fontSize: 12, color: theme.muted},
+    empty: {padding: 14, ...ROUNDED, fontSize: 13, color: theme.muted, lineHeight: 18},
     sectionLabel: {
       paddingTop: 10,
       paddingBottom: 4,
       paddingHorizontal: 12,
-      fontSize: 11,
+      ...ROUNDED, fontSize: 11,
       fontWeight: '700',
-      color: colors.faint,
+      color: theme.muted,
       textTransform: 'uppercase',
       letterSpacing: 0.5,
     },
-    addressSwatch: {backgroundColor: colors.muted},
+    addressSwatch: {backgroundColor: theme.muted},
     searching: {paddingVertical: 10, alignItems: 'center'},
-  }),
-);
+  });

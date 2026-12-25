@@ -1,12 +1,13 @@
 import {GeoJSONSource, Layer} from '@maplibre/maplibre-react-native';
 import React from 'react';
 
+import {LAYER_ACCENT} from '../../config/layers';
 import {FONT_REGULAR} from '../../config/map';
 import {useEvents, type Bbox} from '../../api/hooks';
 import type {EventSummary} from '../../api/types';
 import {EMPTY_COLLECTION} from '../../lib/geo';
-import {useTheme} from '../../theme/ThemeContext';
 import type {OverlayPressHandler} from './types';
+import {useTheme} from '../../config/theme';
 
 const SOURCE_ID = 'events';
 
@@ -26,7 +27,7 @@ type Props = {
  * already returns GeoJSON, so no conversion is needed.
  */
 export function EventOverlay({visible, bbox, onPress}: Props) {
-  const {colors, accent} = useTheme();
+  const theme = useTheme();
   const {data} = useEvents(bbox, {enabled: visible});
   const collection = data ?? EMPTY_COLLECTION;
 
@@ -42,9 +43,9 @@ export function EventOverlay({visible, bbox, onPress}: Props) {
         source={SOURCE_ID}
         paint={{
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 4, 16, 9],
-          'circle-color': accent.events,
+          'circle-color': LAYER_ACCENT.events,
           'circle-stroke-width': 2,
-          'circle-stroke-color': colors.pinRing,
+          'circle-stroke-color': theme.ink,
         }}
       />
       <Layer
@@ -61,8 +62,8 @@ export function EventOverlay({visible, bbox, onPress}: Props) {
           'text-max-width': 10,
         }}
         paint={{
-          'text-color': colors.eventLabel,
-          'text-halo-color': colors.halo,
+          'text-color': theme.label,
+          'text-halo-color': theme.halo,
           'text-halo-width': 1.4,
         }}
       />

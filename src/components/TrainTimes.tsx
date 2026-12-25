@@ -1,4 +1,3 @@
-import { CTA_LINE_COLORS } from '@wm/shared';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -12,6 +11,12 @@ import {
 } from 'react-native';
 
 import { useArrivals } from '../api/hooks';
+import {
+  ROUNDED,
+  type Theme,
+  useTheme,
+  useThemedStyles,
+} from '../config/theme';
 import { nearMe } from '../lib/device/nearMe';
 import {
   findStations,
@@ -20,9 +25,7 @@ import {
   type Station,
   type TrainGroup,
 } from '../lib/stations';
-import {useTimesStyles} from './timesStyles';
-import {themed, useTheme} from '../theme/ThemeContext';
-import {lineColor} from '../theme/palettes';
+import { createTimesStyles } from './timesStyles';
 
 export type TrainAnswer = { station: Station; lines: string[] };
 
@@ -48,9 +51,9 @@ export function TrainTimes({
   onShowStation,
   onAnswer,
 }: Props) {
-  const styles = useStyles();
-  const timesStyles = useTimesStyles();
-  const {name: theme, colors} = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const timesStyles = useThemedStyles(createTimesStyles);
+  const theme = useTheme();
   const [typed, setTyped] = useState('');
   const [station, setStation] = useState<Station | null>(null);
   const [miles, setMiles] = useState<number | null>(null);
@@ -150,8 +153,7 @@ export function TrainTimes({
           setTyped(text);
         }}
         placeholder="Near me, or a station like Belmont"
-        placeholderTextColor={colors.muted}
-        keyboardAppearance={theme === 'neon' ? 'dark' : 'default'}
+        placeholderTextColor={theme.muted}
         accessibilityLabel="Station. Leave empty for the closest one"
         autoCapitalize="words"
         autoCorrect={false}
@@ -219,7 +221,7 @@ export function TrainTimes({
           accessibilityState={{ disabled: locating, busy: locating }}
         >
           {locating ? (
-            <ActivityIndicator size="small" color={colors.onPrimary} />
+            <ActivityIndicator size="small" color={theme.onAction} />
           ) : (
             <Text style={timesStyles.buttonText}>Get train times</Text>
           )}
@@ -264,9 +266,9 @@ function Trains({
   failed: boolean;
   line?: string;
 }) {
-  const styles = useStyles();
-  const timesStyles = useTimesStyles();
-  const {colors} = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const timesStyles = useThemedStyles(createTimesStyles);
+  const theme = useTheme();
   if (failed) {
     return (
       <Text style={timesStyles.error}>
@@ -276,7 +278,7 @@ function Trains({
   }
   if (!groups) {
     return (
-      <ActivityIndicator style={styles.loading} size="small" color={colors.faint} />
+      <ActivityIndicator style={styles.loading} size="small" color={theme.muted} />
     );
   }
   if (groups.length === 0) {
@@ -325,14 +327,13 @@ function Trains({
 }
 
 function LineDot({ line }: { line: string }) {
-  const styles = useStyles();
-  const {name, colors} = useTheme();
-  const official = (CTA_LINE_COLORS as Record<string, string>)[line];
-  const color = official ? lineColor(name, official) : colors.muted;
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
+  const color = theme.lineColors[line] ?? theme.muted;
   return <View style={[styles.dot, { backgroundColor: color }]} />;
 }
 
-const useStyles = themed(colors =>
+const createStyles = (theme: Theme) =>
   StyleSheet.create({
     suggestion: {
       flexDirection: 'row',
@@ -342,7 +343,7 @@ const useStyles = themed(colors =>
       paddingVertical: 7,
       paddingHorizontal: 4,
     },
-    suggestionText: { flexShrink: 1, fontSize: 15, color: colors.text },
+    suggestionText: { flexShrink: 1, ...ROUNDED, fontSize: 15, color: theme.text },
     dots: { flexDirection: 'row', gap: 4 },
     dot: { width: 12, height: 12, borderRadius: 6 },
     lines: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -353,7 +354,7 @@ const useStyles = themed(colors =>
       borderRadius: 14,
       paddingVertical: 6,
       paddingHorizontal: 10,
-      backgroundColor: colors.sunken,
+      backgroundColor: theme.fill,
     },
     loading: { alignSelf: 'flex-start', marginVertical: 8 },
     list: { maxHeight: 210 },
@@ -364,7 +365,6 @@ const useStyles = themed(colors =>
       paddingVertical: 5,
     },
     rowText: { flex: 1 },
-    later: { fontSize: 13, color: colors.muted },
-    next: { fontSize: 19, fontWeight: '700', color: colors.times },
-  }),
-);
+    later: { ...ROUNDED, fontSize: 13, color: theme.muted },
+    next: { ...ROUNDED, fontSize: 19, fontWeight: '800', color: theme.link },
+  });

@@ -3,9 +3,12 @@ import React, {useMemo} from 'react';
 
 import {LABEL_ANCHOR_LAYER_ID} from '../../config/map';
 import type {RouteData} from '../../api/route';
-import {useTheme} from '../../theme/ThemeContext';
+import {useTheme} from '../../config/theme';
 
 const SOURCE_ID = 'route';
+
+/** Not a colour any road, rail line or layer uses, so the route stands out. */
+const ROUTE_COLOR = '#ff3dbb';
 
 type Props = {
   route: RouteData | null;
@@ -13,7 +16,7 @@ type Props = {
 
 /** The route from the user to the selected feature, from GET /v1/route. */
 export function RouteOverlay({route}: Props) {
-  const {colors} = useTheme();
+  const theme = useTheme();
   // The API returns the route already decoded as a LineString.
   const collection = useMemo<GeoJSON.FeatureCollection<GeoJSON.LineString>>(
     () => ({
@@ -35,7 +38,7 @@ export function RouteOverlay({route}: Props) {
         source={SOURCE_ID}
         beforeId={LABEL_ANCHOR_LAYER_ID}
         layout={{'line-cap': 'round', 'line-join': 'round'}}
-        paint={{'line-color': colors.halo, 'line-width': 9}}
+        paint={{'line-color': theme.ink, 'line-width': 10}}
       />
       <Layer
         id="route-line"
@@ -43,7 +46,7 @@ export function RouteOverlay({route}: Props) {
         source={SOURCE_ID}
         beforeId={LABEL_ANCHOR_LAYER_ID}
         layout={{'line-cap': 'round', 'line-join': 'round'}}
-        paint={{'line-color': colors.route, 'line-width': 5}}
+        paint={{'line-color': ROUTE_COLOR, 'line-width': 6}}
       />
     </GeoJSONSource>
   );

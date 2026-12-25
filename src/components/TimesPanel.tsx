@@ -2,11 +2,18 @@ import React from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 
 import type {BusStopPlace, NextBusResult, RouteDirections} from '../api/nextBus';
+import {
+  HIGHLIGHT,
+  inked,
+  ON_HIGHLIGHT,
+  ROUNDED,
+  type Theme,
+  useThemedStyles,
+} from '../config/theme';
 import type {Station} from '../lib/stations';
 import {BusTimes} from './BusTimes';
-import {useTimesStyles} from './timesStyles';
+import {createTimesStyles} from './timesStyles';
 import {type TrainAnswer, TrainTimes} from './TrainTimes';
-import {themed} from '../theme/ThemeContext';
 
 export type TimesMode = 'bus' | 'train';
 
@@ -30,8 +37,8 @@ const TABS: {mode: TimesMode; label: string}[] = [
 
 /** Bus and train times in one card. Each keeps its answer while the other shows. */
 export function TimesPanel(props: Props) {
-  const styles = useStyles();
-  const timesStyles = useTimesStyles();
+  const styles = useThemedStyles(createStyles);
+  const timesStyles = useThemedStyles(createTimesStyles);
   const {visible, mode} = props;
   const questions = (
     <>
@@ -86,32 +93,20 @@ export function TimesPanel(props: Props) {
   );
 }
 
-const useStyles = themed(colors =>
+const createStyles = (theme: Theme) =>
   StyleSheet.create({
     hidden: {display: 'none'},
-    panel: {
-      backgroundColor: colors.surface,
-      borderRadius: 14,
-      padding: 14,
-      gap: 10,
-      shadowColor: colors.shadow,
-      shadowOpacity: 0.18,
-      shadowRadius: 12,
-      shadowOffset: {width: 0, height: 4},
-      elevation: 6,
-    },
+    panel: {...inked(theme), borderRadius: 20, padding: 14, gap: 10},
     header: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
-    tabs: {flexDirection: 'row', backgroundColor: colors.sunken, borderRadius: 10, padding: 3},
-    tab: {paddingVertical: 7, paddingHorizontal: 18, borderRadius: 8},
-    tabActive: {
-      backgroundColor: colors.tabActive,
-      shadowColor: colors.shadow,
-      shadowOpacity: 0.12,
-      shadowRadius: 3,
-      shadowOffset: {width: 0, height: 1},
-      elevation: 2,
+    tabs: {flexDirection: 'row', backgroundColor: theme.fill, borderRadius: 18, padding: 3},
+    tab: {
+      paddingVertical: 5,
+      paddingHorizontal: 16,
+      borderRadius: 16,
+      borderWidth: 2,
+      borderColor: 'transparent',
     },
-    tabTextActive: {color: colors.text, fontWeight: '600'},
-    close: {fontSize: 18, color: colors.muted, paddingHorizontal: 4},
-  }),
-);
+    tabActive: {backgroundColor: HIGHLIGHT, borderColor: theme.ink},
+    tabTextActive: {color: ON_HIGHLIGHT, fontWeight: '800'},
+    close: {...ROUNDED, fontSize: 18, color: theme.muted, paddingHorizontal: 4},
+  });

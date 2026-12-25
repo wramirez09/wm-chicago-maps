@@ -3,7 +3,7 @@ import {ActivityIndicator, StyleSheet, Text, View} from 'react-native';
 
 import {ApiError} from '../api/client';
 import {useArrivals, usePlace} from '../api/hooks';
-import {themed, useTheme} from '../theme/ThemeContext';
+import {ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
 
 /**
  * Which live data a selected feature should load.
@@ -136,7 +136,7 @@ function formatMinutes(minutes: number) {
 }
 
 function Section({title, children}: {title: string; children: React.ReactNode}) {
-  const styles = useStyles();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -146,37 +146,36 @@ function Section({title, children}: {title: string; children: React.ReactNode}) 
 }
 
 function Line({children}: {children: React.ReactNode}) {
-  const styles = useStyles();
+  const styles = useThemedStyles(createStyles);
   return <Text style={styles.line}>{children}</Text>;
 }
 
 function Note({children}: {children: React.ReactNode}) {
-  const styles = useStyles();
+  const styles = useThemedStyles(createStyles);
   return <Text style={styles.note}>{children}</Text>;
 }
 
 function Loading() {
-  const styles = useStyles();
-  const {colors} = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   return (
     <View style={styles.loading}>
-      <ActivityIndicator size="small" color={colors.faint} />
+      <ActivityIndicator size="small" color={theme.muted} />
     </View>
   );
 }
 
-const useStyles = themed(colors =>
+const createStyles = (theme: Theme) =>
   StyleSheet.create({
     section: {marginTop: 10, gap: 4},
     sectionTitle: {
-      fontSize: 11,
+      ...ROUNDED, fontSize: 11,
       fontWeight: '700',
-      color: colors.muted,
+      color: theme.muted,
       textTransform: 'uppercase',
       letterSpacing: 0.5,
     },
-    line: {fontSize: 13, lineHeight: 18, color: colors.textBody},
-    note: {marginTop: 8, fontSize: 12, color: colors.muted},
+    line: {...ROUNDED, fontSize: 13, lineHeight: 18, color: theme.textSoft},
+    note: {marginTop: 8, ...ROUNDED, fontSize: 12, color: theme.muted},
     loading: {paddingTop: 10, alignItems: 'flex-start'},
-  }),
-);
+  });

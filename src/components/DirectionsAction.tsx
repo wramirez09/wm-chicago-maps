@@ -4,7 +4,7 @@ import {ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View} from '
 import type {RouteData, RouteMode} from '../api/route';
 import {formatDistance, formatDuration} from '../lib/format';
 import {TransitSteps} from './TransitSteps';
-import {themed, useTheme} from '../theme/ThemeContext';
+import {ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
 
 type Props = {
   /** The mode last asked for; null before any request. */
@@ -24,8 +24,8 @@ const MODES: {mode: RouteMode; icon: string; label: string; accessibilityLabel: 
 
 /** Routes from the user's location to the selected feature, by a chosen mode. */
 export function DirectionsAction({mode, route, loading, error, onRequest, onClear}: Props) {
-  const styles = useStyles();
-  const {colors} = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
   const [stepsOpen, setStepsOpen] = useState(false);
   const steps = route?.legs.flatMap(leg => leg.instructions) ?? [];
   // Walking or driving is one list of turns; a trip with a ride in it reads
@@ -52,7 +52,7 @@ export function DirectionsAction({mode, route, loading, error, onRequest, onClea
               accessibilityState={{selected: active, busy: active && loading}}
               accessibilityLabel={option.accessibilityLabel}>
               {active && loading ? (
-                <ActivityIndicator size="small" color={colors.onPrimary} />
+                <ActivityIndicator size="small" color={theme.onAction} />
               ) : (
                 <Text style={[styles.buttonText, !filled && styles.buttonTextIdle]} numberOfLines={1}>
                   {option.icon} {option.label}
@@ -104,31 +104,30 @@ export function DirectionsAction({mode, route, loading, error, onRequest, onClea
   );
 }
 
-const useStyles = themed(colors =>
+const createStyles = (theme: Theme) =>
   StyleSheet.create({
     wrapper: {marginTop: 10, gap: 8},
     modes: {flexDirection: 'row', gap: 6},
     button: {
       flex: 1,
-      backgroundColor: colors.primary,
+      backgroundColor: theme.action,
       borderRadius: 10,
       paddingVertical: 8,
       paddingHorizontal: 4,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    buttonIdle: {backgroundColor: colors.primarySoft},
-    buttonText: {color: colors.onPrimary, fontSize: 14, fontWeight: '600'},
-    buttonTextIdle: {color: colors.link},
+    buttonIdle: {backgroundColor: theme.fill},
+    buttonText: {color: theme.onAction, ...ROUNDED, fontSize: 14, fontWeight: '600'},
+    buttonTextIdle: {color: theme.link},
     summary: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
-    summaryText: {fontSize: 14, fontWeight: '600', color: colors.summary},
+    summaryText: {...ROUNDED, fontSize: 14, fontWeight: '600', color: theme.text},
     links: {flexDirection: 'row', gap: 16},
-    link: {fontSize: 13, color: colors.link, fontWeight: '600'},
+    link: {...ROUNDED, fontSize: 13, color: theme.link, fontWeight: '600'},
     // Short enough that the card never covers the route it describes.
     steps: {maxHeight: 150},
     // Taller, so a walk, ride, walk trip fits without scrolling.
     groupedSteps: {maxHeight: 230},
-    step: {fontSize: 13, color: colors.textBody, lineHeight: 18, marginBottom: 4},
-    error: {fontSize: 12, color: colors.error},
-  }),
-);
+    step: {...ROUNDED, fontSize: 13, color: theme.textSoft, lineHeight: 18, marginBottom: 4},
+    error: {...ROUNDED, fontSize: 12, color: theme.error},
+  });

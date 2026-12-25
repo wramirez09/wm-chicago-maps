@@ -1,11 +1,11 @@
 import {GeoJSONSource, Layer} from '@maplibre/maplibre-react-native';
 import React from 'react';
 
-import type {LayerKey} from '../../config/layers';
+import {LAYER_ACCENT, type LayerKey} from '../../config/layers';
 import {FONT_BOLD, LABEL_ANCHOR_LAYER_ID} from '../../config/map';
 import {EMPTY_COLLECTION} from '../../lib/geo';
-import {useTheme} from '../../theme/ThemeContext';
 import type {OverlayPressHandler} from './types';
+import {useTheme} from '../../config/theme';
 
 type Props = {
   layer: Extract<LayerKey, 'neighborhoods'>;
@@ -41,7 +41,7 @@ export function BoundaryOverlay({
   }
 
   const sourceId = `boundary-${layer}`;
-  const accent = theme.accent[layer];
+  const accent = LAYER_ACCENT[layer];
 
   return (
     <GeoJSONSource
@@ -83,8 +83,8 @@ export function BoundaryOverlay({
           'text-max-width': 8,
         }}
         paint={{
-          'text-color': accent,
-          'text-halo-color': theme.colors.halo,
+          'text-color': theme.label,
+          'text-halo-color': theme.halo,
           'text-halo-width': 1.6,
         }}
       />

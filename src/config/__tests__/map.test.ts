@@ -1,13 +1,8 @@
-import {
-  FONT_BOLD,
-  FONT_REGULAR,
-  LABEL_ANCHOR_LAYER_ID,
-  MAP_IMAGES,
-  MAP_STYLES,
-} from '../map';
+import {FONT_BOLD, FONT_REGULAR, LABEL_ANCHOR_LAYER_ID, MAP_IMAGES} from '../map';
+import {THEMES} from '../theme';
 
-describe.each(['day', 'neon'] as const)('%s basemap style', theme => {
-  const {layers} = MAP_STYLES[theme];
+describe.each(Object.values(THEMES))('anime $name basemap style', ({name, mapStyle}) => {
+  const {layers} = mapStyle;
   const indexOf = (id: string) => layers.findIndex(layer => layer.id === id);
 
   it('has unique layer ids', () => {
@@ -23,11 +18,21 @@ describe.each(['day', 'neon'] as const)('%s basemap style', theme => {
     expect(indexOf('building-3d')).toBeLessThan(indexOf(LABEL_ANCHOR_LAYER_ID));
   });
 
-  it('bundles the wave image, drawn over a flat water fill', () => {
-    const waves = layers[indexOf('water_waves')];
-    expect(waves.paint).toMatchObject({'fill-pattern': 'cartoon-waves'});
-    expect(MAP_IMAGES).toHaveProperty('cartoon-waves');
-    expect(indexOf('water')).toBe(indexOf('water_waves') - 1);
+  it.each([
+    ['water_waves', `anime-waves-${name}`, 'water'],
+    ['park_trees', `anime-trees-${name}`, 'park'],
+    ['wood_trees', `anime-trees-${name}`, 'landcover_wood'],
+  ])('bundles the %s image and draws it over a flat fill', (id, image, under) => {
+    expect(layers[indexOf(id)].paint).toEqual({'fill-pattern': image});
+    expect(MAP_IMAGES).toHaveProperty([image]);
+    expect(indexOf(under)).toBeGreaterThanOrEqual(0);
+    expect(indexOf(under)).toBeLessThan(indexOf(id));
+  });
+
+  it('keeps foam off the river, where it would cover the water', () => {
+    for (const id of ['water_band', 'water_foam']) {
+      expect(JSON.stringify(layers[indexOf(id)])).toContain('["literal",["lake","ocean"]]');
+    }
   });
 
   it('only asks for fonts the glyph server has', () => {
@@ -39,9 +44,4 @@ describe.each(['day', 'neon'] as const)('%s basemap style', theme => {
       }
     }
   });
-});
-
-it('gives both basemaps the same layers in the same order', () => {
-  const ids = (theme: 'day' | 'neon') => MAP_STYLES[theme].layers.map(layer => layer.id);
-  expect(ids('neon')).toEqual(ids('day'));
 });

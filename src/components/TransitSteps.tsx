@@ -3,8 +3,7 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 
 import type {RouteLegData} from '../api/route';
 import {formatClock, formatDuration} from '../lib/format';
-import {themed, useTheme} from '../theme/ThemeContext';
-import {lineColor} from '../theme/palettes';
+import {ROUNDED, type Theme, useThemedStyles} from '../config/theme';
 
 const CTA_LINES = new Set(['Red', 'Blue', 'Brown', 'Green', 'Orange', 'Pink', 'Purple', 'Yellow']);
 
@@ -55,7 +54,7 @@ function mergeWalks(legs: RouteLegData[]): RouteLegData[] {
 
 /** A transit trip one part at a time: walk, ride, walk. */
 export function TransitSteps({legs: allLegs}: {legs: RouteLegData[]}) {
-  const styles = useStyles();
+  const styles = useThemedStyles(createStyles);
   const legs = mergeWalks(allLegs);
   return (
     <View style={styles.legs}>
@@ -72,7 +71,7 @@ export function TransitSteps({legs: allLegs}: {legs: RouteLegData[]}) {
 
 /** Turns stay behind a tap, so the ride is not lost among them. */
 function WalkLeg({leg, to}: {leg: RouteLegData; to?: string}) {
-  const styles = useStyles();
+  const styles = useThemedStyles(createStyles);
   const [open, setOpen] = useState(false);
   const title = to ? `Walk to ${to}` : 'Walk';
   const time = legDuration(leg);
@@ -95,8 +94,7 @@ function WalkLeg({leg, to}: {leg: RouteLegData; to?: string}) {
 }
 
 function RideLeg({leg}: {leg: RouteLegData}) {
-  const styles = useStyles();
-  const {name: theme} = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [open, setOpen] = useState(false);
   const {fromStop, toStop, headsign, stops = []} = leg;
   const toward = headsign ? ` toward ${headsign}` : '';
@@ -105,7 +103,7 @@ function RideLeg({leg}: {leg: RouteLegData}) {
   // Both ends are counted as riders count them: the stops until you get off.
   const count = stops.length + 1;
   return (
-    <View style={[styles.leg, leg.color ? {borderLeftColor: lineColor(theme, leg.color)} : styles.ride]}>
+    <View style={[styles.leg, leg.color ? {borderLeftColor: leg.color} : styles.ride]}>
       <LegHeader
         title={`${RIDES[leg.mode]?.icon ?? '🚆'} ${rideName(leg)}${toward}`}
         time={legDuration(leg)}
@@ -140,7 +138,7 @@ function RideLeg({leg}: {leg: RouteLegData}) {
 }
 
 function LegHeader({title, time}: {title: string; time: string}) {
-  const styles = useStyles();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.header}>
       <Text style={styles.title}>{title}</Text>
@@ -150,7 +148,7 @@ function LegHeader({title, time}: {title: string; time: string}) {
 }
 
 function Lines({lines}: {lines: string[]}) {
-  const styles = useStyles();
+  const styles = useThemedStyles(createStyles);
   return (
     <>
       {lines.map((line, index) => (
@@ -167,18 +165,17 @@ function legDuration(leg: RouteLegData): string {
   return formatDuration(Math.max(60, leg.durationSeconds));
 }
 
-const useStyles = themed(colors =>
+const createStyles = (theme: Theme) =>
   StyleSheet.create({
     legs: {gap: 10},
     leg: {borderLeftWidth: 4, paddingLeft: 10, gap: 2},
-    walk: {borderLeftColor: colors.border},
-    ride: {borderLeftColor: colors.link},
+    walk: {borderLeftColor: theme.line},
+    ride: {borderLeftColor: theme.action},
     header: {flexDirection: 'row', justifyContent: 'space-between', gap: 8},
-    title: {flex: 1, fontSize: 14, fontWeight: '600', color: colors.text},
-    time: {fontSize: 13, color: colors.textBody},
-    stop: {fontSize: 13, color: colors.textBody, lineHeight: 18},
-    line: {fontSize: 13, color: colors.textSoft, lineHeight: 18, paddingLeft: 8},
-    toggle: {fontSize: 13, color: colors.link, fontWeight: '600', lineHeight: 18},
-    note: {fontSize: 12, color: colors.muted},
-  }),
-);
+    title: {flex: 1, ...ROUNDED, fontSize: 14, fontWeight: '600', color: theme.text},
+    time: {...ROUNDED, fontSize: 13, color: theme.textSoft},
+    stop: {...ROUNDED, fontSize: 13, color: theme.textSoft, lineHeight: 18},
+    line: {...ROUNDED, fontSize: 13, color: theme.textSoft, lineHeight: 18, paddingLeft: 8},
+    toggle: {...ROUNDED, fontSize: 13, color: theme.link, fontWeight: '600', lineHeight: 18},
+    note: {...ROUNDED, fontSize: 12, color: theme.muted},
+  });
