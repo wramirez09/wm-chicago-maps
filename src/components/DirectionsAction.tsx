@@ -1,45 +1,93 @@
-import React from 'react';
-import {ActivityIndicator, Pressable, StyleSheet, Text, View} from 'react-native';
+import React, {useState} from 'react';
+import {ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 
+import type {RouteMode} from '../api/route';
 import type {RouteResult} from '../api/types';
 
 type Props = {
+  /** The mode last asked for; null before any request. */
+  mode: RouteMode | null;
   route: RouteResult | null;
   loading: boolean;
   error: string | null;
-  onRequest: () => void;
+  onRequest: (mode: RouteMode) => void;
   onClear: () => void;
 };
 
-/** "Walk here" — routes from the user's location to the selected feature. */
-export function DirectionsAction({route, loading, error, onRequest, onClear}: Props) {
-  if (route) {
-    return (
-      <View style={styles.summary}>
-        <Text style={styles.summaryText}>
-          🚶 {formatDuration(route.durationSeconds)} · {formatDistance(route.distanceMeters)}
-        </Text>
-        <Pressable onPress={onClear} hitSlop={8} accessibilityRole="button">
-          <Text style={styles.clear}>Clear</Text>
-        </Pressable>
-      </View>
-    );
-  }
+const MODES: {mode: RouteMode; icon: string; label: string; accessibilityLabel: string}[] = [
+  {mode: 'walk', icon: '🚶', label: 'Walk', accessibilityLabel: 'Walking directions here'},
+  {mode: 'transit', icon: '🚆', label: 'Transit', accessibilityLabel: 'Public transit directions here'},
+  {mode: 'drive', icon: '🚗', label: 'Drive', accessibilityLabel: 'Driving directions here'},
+];
+
+/** Routes from the user's location to the selected feature, by a chosen mode. */
+export function DirectionsAction({mode, route, loading, error, onRequest, onClear}: Props) {
+  const [stepsOpen, setStepsOpen] = useState(false);
+  const steps = route?.legs.flatMap(leg => leg.instructions) ?? [];
 
   return (
     <View style={styles.wrapper}>
-      <Pressable
-        onPress={onRequest}
-        disabled={loading}
-        style={styles.button}
-        accessibilityRole="button"
-        accessibilityLabel="Walking directions here">
-        {loading ? (
-          <ActivityIndicator size="small" color="#ffffff" />
-        ) : (
-          <Text style={styles.buttonText}>Walk here</Text>
-        )}
-      </Pressable>
+      <View style={styles.modes}>
+        {MODES.map(option => {
+          const active = option.mode === mode;
+          // Before a choice every mode is an equal offer; after one, the
+          // others step back so the active one is clear.
+          const filled = active || mode === null;
+          return (
+            <Pressable
+              key={option.mode}
+              // Other modes stay tappable while one loads: a slow transit
+              // lookup should not stop someone from switching to walking.
+              disabled={active && (loading || route !== null)}
+              onPress={() => onRequest(option.mode)}
+              style={[styles.button, !filled && styles.buttonIdle]}
+              accessibilityRole="button"
+              accessibilityState={{selected: active, busy: active && loading}}
+              accessibilityLabel={option.accessibilityLabel}>
+              {active && loading ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : (
+                <Text style={[styles.buttonText, !filled && styles.buttonTextIdle]} numberOfLines={1}>
+                  {option.icon} {option.label}
+                </Text>
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {route ? (
+        <View style={styles.summary}>
+          <Text style={styles.summaryText}>
+            {formatDuration(route.durationSeconds)} · {formatDistance(route.distanceMeters)}
+          </Text>
+          <View style={styles.links}>
+            {steps.length > 0 ? (
+              <Pressable
+                onPress={() => setStepsOpen(open => !open)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityState={{expanded: stepsOpen}}>
+                <Text style={styles.link}>{stepsOpen ? 'Hide steps' : 'Steps'}</Text>
+              </Pressable>
+            ) : null}
+            <Pressable onPress={onClear} hitSlop={8} accessibilityRole="button">
+              <Text style={styles.link}>Clear</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      {stepsOpen && steps.length > 0 ? (
+        <ScrollView style={styles.steps} testID="route-steps">
+          {steps.map((step, index) => (
+            <Text key={index} style={styles.step}>
+              {index + 1}. {step}
+            </Text>
+          ))}
+        </ScrollView>
+      ) : null}
+
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );
@@ -60,23 +108,26 @@ function formatDistance(meters: number): string {
 }
 
 const styles = StyleSheet.create({
-  wrapper: {marginTop: 10, gap: 6, alignItems: 'flex-start'},
+  wrapper: {marginTop: 10, gap: 8},
+  modes: {flexDirection: 'row', gap: 6},
   button: {
+    flex: 1,
     backgroundColor: '#2563eb',
     borderRadius: 10,
     paddingVertical: 8,
-    paddingHorizontal: 14,
-    minWidth: 96,
+    paddingHorizontal: 4,
     alignItems: 'center',
+    justifyContent: 'center',
   },
+  buttonIdle: {backgroundColor: '#eff6ff'},
   buttonText: {color: '#ffffff', fontSize: 14, fontWeight: '600'},
-  summary: {
-    marginTop: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
+  buttonTextIdle: {color: '#2563eb'},
+  summary: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
   summaryText: {fontSize: 14, fontWeight: '600', color: '#1e3a8a'},
-  clear: {fontSize: 13, color: '#2563eb', fontWeight: '600'},
+  links: {flexDirection: 'row', gap: 16},
+  link: {fontSize: 13, color: '#2563eb', fontWeight: '600'},
+  // Short enough that the card never covers the route it describes.
+  steps: {maxHeight: 150},
+  step: {fontSize: 13, color: '#374151', lineHeight: 18, marginBottom: 4},
   error: {fontSize: 12, color: '#b91c1c'},
 });

@@ -16,12 +16,18 @@ export class ApiError extends Error {
   /** HTTP status, or 0 when no response arrived (timeout, offline). */
   readonly statusCode: number;
   readonly url: string;
+  /**
+   * Whether the backend itself answered, in its ErrorResponse shape. False for
+   * API Gateway's bare 404 on a route that does not exist, or no answer at all.
+   */
+  readonly fromBackend: boolean;
 
-  constructor(statusCode: number, message: string, url: string) {
+  constructor(statusCode: number, message: string, url: string, fromBackend = false) {
     super(message);
     this.name = 'ApiError';
     this.statusCode = statusCode;
     this.url = url;
+    this.fromBackend = fromBackend;
   }
 
   get isNetworkError(): boolean {
@@ -213,6 +219,7 @@ async function send(path: string, options: RequestOptions): Promise<RawResponse>
     response.status,
     parsed.success ? parsed.data.message : `HTTP ${response.status}`,
     url,
+    parsed.success,
   );
 }
 

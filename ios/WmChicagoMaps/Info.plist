@@ -34,7 +34,7 @@
 		<true/>
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Shows where you are on the map, so nearby stops, businesses and events are easier to find. Your location stays on your device.</string>
+	<string>Shows where you are on the map, so nearby stops, businesses and events are easier to find. Your location is sent to our server when you ask for directions.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

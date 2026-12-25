@@ -51,7 +51,7 @@ import {
 } from '../config/map';
 import type {GeocodeResult} from '../api/geocode';
 import {type Bbox, useAreas, useLayer, usePlaces} from '../api/hooks';
-import {fetchWalkingRoute} from '../api/route';
+import {fetchRoute, type RouteMode} from '../api/route';
 import type {
   AreaSummary,
   ArterialProperties,
@@ -150,6 +150,10 @@ export function MapScreen() {
   const [route, setRoute] = useState<RouteResult | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
   const [routeError, setRouteError] = useState<string | null>(null);
+  const [routeMode, setRouteMode] = useState<RouteMode | null>(null);
+  // The request in progress. Aborted when another mode or place is chosen, so
+  // a slow answer never draws over what the user asked for since.
+  const routeRequest = useRef<AbortController | null>(null);
 
   // Overlay collections from the API. Each is persisted to disk and revalidated
   // with its ETag, so after the first launch they render from cache at once —
@@ -296,19 +300,27 @@ export function MapScreen() {
   );
 
 
+  const clearRoute = useCallback(() => {
+    routeRequest.current?.abort();
+    routeRequest.current = null;
+    setRoute(null);
+    setRouteMode(null);
+    setRouteError(null);
+    setRouteLoading(false);
+  }, []);
+
   const toggleLayer = useCallback((key: LayerKey) => {
     setVisibility(current => ({...current, [key]: !current[key]}));
     // The card may be describing a feature on the layer being hidden.
     setSelected(null);
-    setRoute(null);
-  }, []);
+    clearRoute();
+  }, [clearRoute]);
 
   const select = useCallback((selection: MapSelection | null) => {
     setSelected(selection);
     // A route belongs to the selection it was asked for.
-    setRoute(null);
-    setRouteError(null);
-  }, []);
+    clearRoute();
+  }, [clearRoute]);
 
   /**
    * Every overlay funnels its taps through here. `describe` turns that layer's
@@ -431,46 +443,69 @@ export function MapScreen() {
     }
   }, []);
 
-  const requestDirections = useCallback(async () => {
+  const requestDirections = useCallback(async (mode: RouteMode) => {
     const destination = selected?.coordinates;
     if (!destination) {
       return;
     }
 
+    routeRequest.current?.abort();
+    const request = new AbortController();
+    routeRequest.current = request;
+    const superseded = () => request.signal.aborted;
+
+    setRouteMode(mode);
+    setRoute(null);
     setRouteLoading(true);
     setRouteError(null);
 
     try {
-      let origin = userLocation;
-      if (!origin) {
-        const status = await requestLocationPermission();
-        if (status !== 'granted') {
-          setRouteError('Directions need your location.');
-          return;
-        }
-        origin = await getCurrentPosition({timeoutMs: 12_000});
-        setUserLocation(origin);
+      const status = await requestLocationPermission();
+      if (superseded()) {
+        return;
       }
+      if (status !== 'granted') {
+        setRouteError('Directions need your location.');
+        return;
+      }
+      // Asked for every time (a fix under 10 s old is reused): userLocation is
+      // only updated by this and the locate button, so routing from it would
+      // start wherever the user was the first time.
+      const origin = await getCurrentPosition({timeoutMs: 12_000});
+      if (superseded()) {
+        return;
+      }
+      setUserLocation(origin);
 
       // Routes start from the user. Outside Chicago that is a request the
-      // routing server rejects (walking routes are distance-capped), and not a
+      // routing server may reject (walking routes are distance-capped), and not a
       // route this app has any business drawing.
       if (!isInsideBounds([origin.longitude, origin.latitude], CHICAGO_BOUNDS)) {
         setRouteError(
-          "Walking directions start from your location, and you're outside Chicago.",
+          "Directions start from your location, and you're outside Chicago.",
         );
         return;
       }
 
-      setRoute(
-        await fetchWalkingRoute([origin.longitude, origin.latitude], destination),
+      const result = await fetchRoute(
+        mode,
+        [origin.longitude, origin.latitude],
+        destination,
+        request.signal,
       );
+      if (!superseded()) {
+        setRoute(result);
+      }
     } catch (error) {
-      setRouteError(error instanceof Error ? error.message : 'Could not get directions.');
+      if (!superseded()) {
+        setRouteError(error instanceof Error ? error.message : 'Could not get directions.');
+      }
     } finally {
-      setRouteLoading(false);
+      if (!superseded()) {
+        setRouteLoading(false);
+      }
     }
-  }, [selected?.coordinates, userLocation]);
+  }, [selected?.coordinates]);
 
   const handleMapPress = useCallback(() => select(null), [select]);
 
@@ -700,11 +735,12 @@ export function MapScreen() {
             footer={
               selected.coordinates ? (
                 <DirectionsAction
+                  mode={routeMode}
                   route={route}
                   loading={routeLoading}
                   error={routeError}
                   onRequest={requestDirections}
-                  onClear={() => setRoute(null)}
+                  onClear={clearRoute}
                 />
               ) : null
             }

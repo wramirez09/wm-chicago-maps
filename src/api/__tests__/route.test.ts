@@ -1,4 +1,4 @@
-import {fetchWalkingRoute} from '../route';
+import {fetchRoute} from '../route';
 import {mockFetch} from './mockFetch';
 
 const ROUTE = {
@@ -9,11 +9,11 @@ const ROUTE = {
   legs: [{mode: 'walk', distanceMeters: 7392, durationSeconds: 5220, instructions: ['Head north']}],
 };
 
-describe('fetchWalkingRoute', () => {
-  it('requests a walking route with lng,lat pairs', async () => {
+describe('fetchRoute', () => {
+  it('requests a route with lng,lat pairs', async () => {
     const {requests, restore} = mockFetch([{body: ROUTE}]);
 
-    const route = await fetchWalkingRoute([-87.6298, 41.8781], [-87.6553, 41.9484]);
+    const route = await fetchRoute('walk', [-87.6298, 41.8781], [-87.6553, 41.9484]);
 
     expect(route.distanceMeters).toBe(7392);
     const url = new URL(requests[0].url);
@@ -30,9 +30,9 @@ describe('fetchWalkingRoute', () => {
       {status: 502, body: {statusCode: 502, error: 'Bad Gateway', message: 'valhalla unavailable'}},
     ]);
 
-    await expect(fetchWalkingRoute([-87.63, 41.88], [-87.65, 41.95])).rejects.toMatchObject({
+    await expect(fetchRoute('walk', [-87.63, 41.88], [-87.65, 41.95])).rejects.toMatchObject({
       statusCode: 502,
-      message: 'Directions are unavailable right now.',
+      message: 'Walking directions are unavailable right now.',
     });
     restore();
   });
@@ -40,9 +40,9 @@ describe('fetchWalkingRoute', () => {
   it.each([403, 404])('reports directions as unavailable on a %i', async status => {
     const {restore} = mockFetch([{status, body: {message: 'Not Found'}}]);
 
-    await expect(fetchWalkingRoute([-87.63, 41.88], [-87.65, 41.95])).rejects.toMatchObject({
+    await expect(fetchRoute('walk', [-87.63, 41.88], [-87.65, 41.95])).rejects.toMatchObject({
       statusCode: status,
-      message: 'Directions are unavailable right now.',
+      message: 'Walking directions are unavailable right now.',
     });
     restore();
   });
@@ -52,9 +52,34 @@ describe('fetchWalkingRoute', () => {
       {status: 400, body: {statusCode: 400, error: 'Bad Request', message: 'from is outside Chicago'}},
     ]);
 
-    await expect(fetchWalkingRoute([-122.4, 37.8], [-87.65, 41.95])).rejects.toMatchObject({
+    await expect(fetchRoute('walk', [-122.4, 37.8], [-87.65, 41.95])).rejects.toMatchObject({
       statusCode: 400,
       message: 'from is outside Chicago',
+    });
+    restore();
+  });
+
+  it.each(['walk', 'transit', 'drive'] as const)('asks the backend for mode=%s', async mode => {
+    const {requests, restore} = mockFetch([{body: {...ROUTE, mode}}]);
+
+    await fetchRoute(mode, [-87.63, 41.88], [-87.65, 41.95]);
+
+    expect(new URL(requests[0].url).searchParams.get('mode')).toBe(mode);
+    restore();
+  });
+
+  // The planner answering "nothing runs now" is not an outage, and must not
+  // read like one. Only the backend's own error shape means that.
+  it("tells the backend's 404 apart from a route that is not deployed", async () => {
+    const {restore} = mockFetch([
+      {status: 404, body: {statusCode: 404, error: 'Not Found', message: 'no transit itinerary found'}},
+      {status: 404, body: {message: 'Not Found'}},
+    ]);
+    const ask = () => fetchRoute('transit', [-87.63, 41.88], [-87.65, 41.95]);
+
+    await expect(ask()).rejects.toMatchObject({message: 'No transit route found right now.'});
+    await expect(ask()).rejects.toMatchObject({
+      message: 'Transit directions are unavailable right now.',
     });
     restore();
   });

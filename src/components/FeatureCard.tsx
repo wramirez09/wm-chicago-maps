@@ -11,7 +11,7 @@ export type MapSelection = {
   accent: string;
   /** Extra facts, one per line — dock counts, licence type, address. */
   details?: string[];
-  /** Where the feature is, so the card can offer walking directions to it. */
+  /** Where the feature is, so the card can offer directions to it. */
   coordinates?: [number, number];
   /** Which live feed to load for this feature, if any. */
   live?: LiveDetail;

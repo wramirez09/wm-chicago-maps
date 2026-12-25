@@ -10,7 +10,7 @@ type Props = {
   route: RouteResult | null;
 };
 
-/** The walking route from the user to the selected feature, from GET /v1/route. */
+/** The route from the user to the selected feature, from GET /v1/route. */
 export function RouteOverlay({route}: Props) {
   // The API returns the route already decoded as a LineString.
   const collection = useMemo<GeoJSON.FeatureCollection<GeoJSON.LineString>>(

@@ -89,7 +89,7 @@ Note: this project uses **npm** (`package-lock.json`), not yarn or pnpm.
 | `src/api/queryClient.ts` | Stale times and on-disk persistence of layers and areas |
 | `src/api/storage.ts` | MMKV stores (auth, cache) |
 | `src/api/auth.ts`, `src/api/tokens.ts` | Session: native sign-in, refresh, sign-out; tokens in MMKV (no UI yet) |
-| `src/api/route.ts` | Walking directions from `/v1/route` |
+| `src/api/route.ts` | Walking, transit and driving directions from `/v1/route` |
 | `src/api/schema/` | **Vendored** `@wm/shared` — the backend's zod contract; do not edit |
 | `src/api/types.ts` | TypeScript types inferred from the contract |
 | `src/config/map.ts` | Style URL, fontstacks, label anchor, zoom limits |
@@ -238,7 +238,8 @@ first two rows, and they start working when the endpoint exists.
 | Feature | Needs |
 | --- | --- |
 | Bus routes, Metra layers, Divvy, areas, events | Their endpoints on the AWS backend, which answer `404` until then |
-| Address search, directions | `/v1/geocode` and `/v1/route` on the AWS backend |
+| Address search | `/v1/geocode` on the AWS backend |
+| Walking, transit and driving directions | `/v1/route` with `mode=walk`, `transit` and `drive` on the AWS backend |
 | Sign-in, vouching, submissions | `/v1/auth/*` and `/v1/me` on the AWS backend |
 | Metra arrivals | Metra support in the backend (`/v1/transit/arrivals?mode=metra` answers `400`, "not implemented yet") |
 | Weather chip | A weather endpoint |
