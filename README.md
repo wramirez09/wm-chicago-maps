@@ -3,7 +3,8 @@
 A bare React Native app (no Expo) rendering a MapLibre map of Chicago.
 
 - **Map:** [`@maplibre/maplibre-react-native`](https://github.com/maplibre/maplibre-react-native) v11
-- **Basemap:** [OpenFreeMap](https://openfreemap.org) "Liberty" — a full
+- **Basemap:** a cartoon recolouring of [OpenFreeMap](https://openfreemap.org)
+  "Liberty", with its 3D buildings — a full
   OpenMapTiles/OSM basemap with street, highway and place detail. Free, no API
   key. See [Swapping the basemap](#swapping-the-basemap).
 - **Data:** every overlay, place and live feed comes from
@@ -262,7 +263,16 @@ Client tests mock `fetch`; nothing in the suite touches the network.
 
 ## Swapping the basemap
 
-`MAP_STYLE_URL` in `src/config/map.ts` points at OpenFreeMap Liberty. To use
+`MAP_STYLE` in `src/config/map.ts` is `src/config/cartoonStyle.json`, generated
+from OpenFreeMap Liberty. To change its colours or road widths, or to pick up
+Liberty updates, edit and rerun the script rather than the JSON:
+
+```sh
+node scripts/build-cartoon-style.mjs
+```
+
+`MAP_STYLE` also accepts a style URL, so
+`https://tiles.openfreemap.org/styles/liberty` restores the original look. To use
 another provider (MapTiler, Stadia, a self-hosted Protomaps basemap), two other
 constants in that file have to move with it:
 

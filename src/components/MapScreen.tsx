@@ -1,6 +1,7 @@
 import {
   Camera,
   type CameraRef,
+  Images,
   Map,
   type PressEventWithFeatures,
   type TrackUserLocationChangeEvent,
@@ -45,7 +46,8 @@ import {
   CHICAGO_BOUNDS,
   CHICAGO_CENTER,
   CHICAGO_ZOOM,
-  MAP_STYLE_URL,
+  MAP_IMAGES,
+  MAP_STYLE,
   MAX_ZOOM,
   MIN_ZOOM,
 } from '../config/map';
@@ -529,7 +531,7 @@ export function MapScreen() {
         onTouchMove={handleMapTouchMove}>
         <Map
           style={styles.map}
-          mapStyle={MAP_STYLE_URL}
+          mapStyle={MAP_STYLE}
           onPress={handleMapPress}
           onRegionDidChange={handleRegionDidChange}
           compass
@@ -555,6 +557,8 @@ export function MapScreen() {
             trackUserLocation={toTrackUserLocation(recenterMode)}
             onTrackUserLocationChange={handleTrackUserLocationChange}
           />
+
+          <Images images={MAP_IMAGES} />
 
           {/* Boundaries first, so every other layer draws on top of them. */}
           <BoundaryOverlay
