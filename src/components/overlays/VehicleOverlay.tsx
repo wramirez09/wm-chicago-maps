@@ -83,6 +83,10 @@ export function VehicleOverlay({mode, vehicles}: Props) {
           'text-size': 12,
           'text-offset': [0, 1.5],
           'text-anchor': 'top',
+          // Checked for overlaps, text fades in anew each time its vehicle moves,
+          // which flashes. This is also why the icon never does.
+          'text-allow-overlap': true,
+          'text-ignore-placement': true,
         }}
         paint={{
           'text-color': theme.label,
