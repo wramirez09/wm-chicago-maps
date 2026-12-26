@@ -112,7 +112,7 @@ function rideStops(line: RouteLine, leg: RouteLegData, {from, to}: Span) {
   return {stops: all, counted: stops !== undefined};
 }
 
-export type Fix = {at: number; coordinates: Point; accuracy: number};
+export type Fix = {at: number; coordinates: Point; accuracy: number; course?: number};
 
 export type Progress = {
   part: number;
@@ -368,6 +368,20 @@ function stopsLeft(part: RidePart, {along, toStop, byTime}: ReturnType<typeof ri
 export function headingAt(line: RouteLine, along: number): number {
   const from = Math.min(along, Math.max(0, line.length - 25));
   return (bearing(pointAt(line, from), pointAt(line, from + 25)) + 360) % 360;
+}
+
+/** A direction this close to the route's, in degrees, is the route's: the rest is GPS. */
+const ALIGNED = 35;
+/** After this long a direction of movement says nothing about now. */
+const TURNED = 5000;
+
+/** Which way they are going: as the phone says while moving, or else as the route goes. */
+export function facingOf(route: number, fix: Fix | null, now: number): number {
+  if (fix?.course === undefined || now - fix.at > TURNED) {
+    return route;
+  }
+  const apart = Math.abs(((fix.course - route + 540) % 360) - 180);
+  return apart <= ALIGNED ? route : fix.course;
 }
 
 /** "Left on" for "Turn left onto", where a banner has little room. */

@@ -51,6 +51,7 @@ import {LandmarkOverlay} from './overlays/LandmarkOverlay';
 import {MetraOverlay} from './overlays/MetraOverlay';
 import {SearchPinOverlay} from './overlays/SearchPinOverlay';
 import {RouteOverlay} from './overlays/RouteOverlay';
+import {UserArrow} from './overlays/UserArrow';
 import {VehicleOverlay} from './overlays/VehicleOverlay';
 import {TransitOverlay} from './overlays/TransitOverlay';
 import {
@@ -244,6 +245,8 @@ export function MapScreen() {
   /** Following the route turn by turn. */
   const [guiding, setGuiding] = useState(false);
   const [guideView, setGuideView] = useState<GuideView>('follow');
+  /** Which way the arrow that marks them points. */
+  const [facing, setFacing] = useState(0);
   const guidingRef = useRef(guiding);
   guidingRef.current = guiding;
   // The request in progress. Aborted when another mode or place is chosen, so
@@ -1237,7 +1240,11 @@ export function MapScreen() {
             onPress={handlePinPress}
           />
 
-          {userLocation ? <UserLocation animated accuracy heading={recenterMode === 'heading'} /> : null}
+          {userLocation ? (
+            <UserLocation animated accuracy heading={recenterMode === 'heading'}>
+              {guiding ? <UserArrow facing={facing} /> : null}
+            </UserLocation>
+          ) : null}
         </Map>
       </View>
 
@@ -1405,6 +1412,7 @@ export function MapScreen() {
           onView={setGuideView}
           onWholeRoute={showWholeRoute}
           onRoute={setRoute}
+          onFacing={setFacing}
           onEnd={() => setGuiding(false)}
           onDone={finishGuiding}
         />

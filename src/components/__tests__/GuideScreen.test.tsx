@@ -23,7 +23,7 @@ const EVENT = {key: 'e', title: 'Night Market', venue: 'Canal Yard', ongoing: fa
 describe('GuideScreen', () => {
   let tree: ReactTestRenderer.ReactTestRenderer;
   const easeTo = jest.fn();
-  const calls = {onView: jest.fn(), onWholeRoute: jest.fn(), onRoute: jest.fn(), onEnd: jest.fn(), onDone: jest.fn()};
+  const calls = {onView: jest.fn(), onWholeRoute: jest.fn(), onRoute: jest.fn(), onFacing: jest.fn(), onEnd: jest.fn(), onDone: jest.fn()};
   const client = new QueryClient();
   const screen = (view: 'follow' | 'route' = 'follow') => (
     <QueryClientProvider client={client}>
@@ -33,11 +33,11 @@ describe('GuideScreen', () => {
       />
     </QueryClientProvider>
   );
-  const walkTo = async (east: number, north: number, seconds = 1) => {
+  const walkTo = async (east: number, north: number, seconds = 1, moving = {}) => {
     await act(async () => jest.advanceTimersByTimeAsync(seconds * 1000));
     const [longitude, latitude] = at(east, north);
     const took = (Geolocation.watchPosition as jest.Mock).mock.calls[0][0];
-    await act(async () => took({coords: {longitude, latitude, accuracy: 8}, timestamp: Date.now()}));
+    await act(async () => took({coords: {longitude, latitude, accuracy: 8, ...moving}, timestamp: Date.now()}));
   };
   const label = (start: string) => tree.root.findAll(n => n.props.accessibilityLabel?.startsWith?.(start))[0];
   const says = (text: string) => tree.root.findAll(n => n.props.children === text).length > 0;
@@ -67,6 +67,21 @@ describe('GuideScreen', () => {
     const heard = (AccessibilityInfo.announceForAccessibility as jest.Mock).mock.calls.map(([text]) => text);
     expect(heard).toEqual(['Head north on N A St', '350 ft, Right on W B St']);
     expect(easeTo).toHaveBeenLastCalledWith(expect.objectContaining({pitch: 55, zoom: 17}));
+  });
+
+  it('points the arrow the way they are going, or along the route when that is not known', async () => {
+    const faces = () => calls.onFacing.mock.lastCall![0];
+    await walkTo(0, 100, 1, {heading: 12, speed: 1.4});
+    expect(faces()).toBe(0);
+    await walkTo(0, 95, 1, {heading: 181, speed: 1.4});
+    expect(faces()).toBe(181);
+    await walkTo(0, 95, 1, {heading: 270, speed: 0.1});
+    expect(faces()).toBe(0);
+    await walkTo(0, 95, 1, {heading: -1, speed: 1.4});
+    expect(faces()).toBe(0);
+    await walkTo(0, 95, 1, {heading: 181, speed: 1.4});
+    await act(async () => jest.advanceTimersByTimeAsync(10_000));
+    expect(faces()).toBe(0);
   });
 
   it('shows the whole route and leaves the map there until asked to follow', async () => {

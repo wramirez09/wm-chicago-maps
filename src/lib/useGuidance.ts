@@ -2,7 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {fetchRoute, type RouteData, type RouteMode} from '../api/route';
 import {type Coordinates, getCurrentPosition, watchPosition} from './device/location';
-import {advance, alight, board, buildGuide, type Fix, type Guide, isOffRoute, type Progress, startProgress, VAGUE, viewOf} from './guidance';
+import {advance, alight, board, buildGuide, facingOf, type Fix, type Guide, headingAt, isOffRoute, type Progress, startProgress, VAGUE, viewOf} from './guidance';
 
 export type GuideNotice = {title: string; note?: string};
 
@@ -46,6 +46,7 @@ export function useGuidance({route, mode, destination, to, onRoute}: Options) {
       at: now,
       coordinates: [position.longitude, position.latitude],
       accuracy: position.accuracy ?? 30,
+      course: position.course,
     };
     setState(current => ({
       ...current,
@@ -146,8 +147,13 @@ export function useGuidance({route, mode, destination, to, onRoute}: Options) {
           ? {title: 'You’re off the route'}
           : null));
 
+  const heading = headingAt(state.guide.line, view.along);
+
   return {
     guide: state.guide,
+    /** Which way the route goes from here, and which way they are going. */
+    heading,
+    facing: Math.round(facingOf(heading, state.fix, state.now)),
     view: unseen && view.stage === 'move' ? {...view, distance: null} : view,
     /** Off the line, the map follows the person instead. */
     at: off || state.progress.stray.count > 1 ? (state.fix?.coordinates ?? null) : null,

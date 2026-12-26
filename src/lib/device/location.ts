@@ -30,6 +30,8 @@ export type Coordinates = {
   longitude: number;
   accuracy: number | null;
   timestamp: number;
+  /** Degrees from north they are moving in; not known when standing still. */
+  course?: number;
 };
 
 export type LocationPermissionStatus =
@@ -121,11 +123,18 @@ export function watchPosition(
   return () => Geolocation.clearWatch(id);
 }
 
+/** Metres in a second below which the direction of movement is mostly noise. */
+const MOVING = 0.7;
+
 function toCoordinates(position: GeolocationResponse): Coordinates {
+  const {heading, speed} = position.coords;
+  // iOS gives -1 for a direction it does not know.
+  const course = heading != null && heading >= 0 && (speed ?? 0) >= MOVING ? heading : undefined;
   return {
     latitude: position.coords.latitude,
     longitude: position.coords.longitude,
     accuracy: position.coords.accuracy ?? null,
     timestamp: position.timestamp,
+    course,
   };
 }

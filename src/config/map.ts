@@ -20,6 +20,7 @@ export const MAP_IMAGES = {
   'sticker-tower': require('../assets/sticker-tower.png'),
   'sticker-wheel': require('../assets/sticker-wheel.png'),
   'search-pin': require('../assets/search-pin.png'),
+  'user-arrow': require('../assets/user-arrow.png'),
   // White, to be tinted.
   'mode-walk': require('../assets/mode-walk.png'),
   'mode-drive': require('../assets/mode-drive.png'),

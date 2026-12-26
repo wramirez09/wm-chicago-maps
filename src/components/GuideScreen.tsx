@@ -7,7 +7,7 @@ import type {RouteData, RouteMode} from '../api/route';
 import {inked, ON_HIGHLIGHT, ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
 import {type EventGroup, exactClock} from '../lib/events';
 import {formatDistance, formatDuration} from '../lib/format';
-import {headingAt, type View as GuideStep} from '../lib/guidance';
+import type {View as GuideStep} from '../lib/guidance';
 import {pointAt} from '../lib/routeLine';
 import type {Station} from '../lib/stations';
 import {TILT, zoomForPitch} from '../lib/tilt';
@@ -34,6 +34,8 @@ type Props = {
   onView: (view: GuideView) => void;
   onWholeRoute: (sheetHeight: number) => void;
   onRoute: (route: RouteData) => void;
+  /** Which way they are going, for the arrow on the map. */
+  onFacing: (degrees: number) => void;
   onEnd: () => void;
   onDone: (event?: EventGroup) => void;
 };
@@ -46,10 +48,10 @@ const BAR = 110;
 
 /** Turn by turn, over the map, until the trip ends or is ended. */
 export function GuideScreen(props: Props) {
-  const {route, mode, destination, to, event, stations, cameraRef, angle, view: mapView, onView, onWholeRoute, onRoute, onEnd, onDone} = props;
+  const {route, mode, destination, to, event, stations, cameraRef, angle, view: mapView, onView, onWholeRoute, onRoute, onFacing, onEnd, onDone} = props;
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const {guide, view, at, now, notice, onBoard, onAlight, onNewTrip} = useGuidance({route, mode, destination, to, onRoute});
+  const {guide, heading, facing, view, at, now, notice, onBoard, onAlight, onNewTrip} = useGuidance({route, mode, destination, to, onRoute});
   const banner = bannerOf(view, now);
   const [sheet, setSheet] = useState(0);
 
@@ -67,6 +69,8 @@ export function GuideScreen(props: Props) {
     }
   }, [notice?.title]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => onFacing(facing), [facing, onFacing]);
+
   // The first move leans the map back; the ones after wait for it to land.
   const landsAt = useRef(0);
   const follow = useCallback(() => {
@@ -78,19 +82,18 @@ export function GuideScreen(props: Props) {
     landsAt.current = Date.now() + (flat ? duration : 0);
     const kind = view.stage === 'ride' ? 'ride' : view.stage === 'move' && view.drive ? 'drive' : 'walk';
     const zoom = ZOOM[kind];
-    const bearing = headingAt(guide.line, view.along);
     const [lng, lat] = at ?? pointAt(guide.line, view.along);
     const up = (AHEAD - Math.max(0, sheet - BAR) * 0.7) * degreesPerPoint(zoom);
-    const turn = (bearing * Math.PI) / 180;
+    const turn = (heading * Math.PI) / 180;
     cameraRef.current?.easeTo({
       center: [lng + up * Math.sin(turn), lat + up * Math.cos(turn) * Math.cos((lat * Math.PI) / 180)],
       zoom: zoomForPitch(zoom, angle.current.pitch, TILT.pitch, Platform.OS),
-      bearing,
+      bearing: heading,
       pitch: TILT.pitch,
       duration,
       easing: flat ? 'ease' : 'linear',
     });
-  }, [angle, at, cameraRef, guide, sheet, view]);
+  }, [angle, at, cameraRef, guide, heading, sheet, view]);
   const followRef = useRef(follow);
   followRef.current = follow;
   useEffect(() => {
