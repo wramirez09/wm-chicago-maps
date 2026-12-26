@@ -107,6 +107,11 @@ Note: this project uses **npm** (`package-lock.json`), not yarn or pnpm.
 | `src/components/ReviewsPanel.tsx`, `ReviewForm.tsx`, `ReviewParts.tsx`, `src/lib/reviewDrafts.ts` | Reviews. The API has no reviews endpoint, so they are drafts kept on the phone |
 | `src/components/LayersPanel.tsx` | The Layers button and its panel: day or night, flat or 3D, and a switch for each overlay |
 | `src/lib/tilt.ts` | The 3D view's angles |
+| `src/components/overlays/SearchPinOverlay.tsx` | The pin on a place found by search |
+| `src/components/DirectionsSheet.tsx` | Directions: ways to go, a transit trip's timeline (`TripTimeline.tsx`), turns (`TurnList.tsx`) |
+| `src/components/GuideScreen.tsx` | Turn by turn: the banner (`GuideBanner.tsx`), stops and what comes next (`GuidePanel.tsx`), and the map following along |
+| `src/lib/guidance.ts` | Where someone is on a route and what to do next. `useGuidance.ts` adds location and new routes; `turnPlaces.ts` finds each turn on the line, since the API sends turns as text only |
+| `src/components/ContactDetails.tsx` | A place's address, phone and website, from `/v1/geocode/details` once it is deployed |
 | `src/components/SearchBar.tsx` | Search field + results list |
 | `src/components/FeatureCard.tsx` | Bottom card shown when a feature is tapped |
 | `src/search/searchIndex.ts` | Builds and queries the search index from loaded data |

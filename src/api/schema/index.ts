@@ -16,3 +16,4 @@ export * from './route';
 export * from './auth';
 export * from './mod';
 export * from './geocode';
+export * from './placeContact';

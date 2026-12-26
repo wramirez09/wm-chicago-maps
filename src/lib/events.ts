@@ -127,6 +127,9 @@ export function groupEvents(collection: Collection | undefined, day: string, now
   );
 }
 
+/** "8:00 PM", in Chicago: for times read against each other. */
+export const exactClock = (time: number) => clockFormat.format(time).replace(/\s/g, ' ');
+
 /** "8 PM" or "8:30 PM", in Chicago. */
 export function clock(time: number): string {
   return clockFormat.format(time).replace(':00', '').replace(/\s/g, ' ');

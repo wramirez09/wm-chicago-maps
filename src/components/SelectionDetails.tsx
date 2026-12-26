@@ -29,7 +29,8 @@ export function SelectionDetails({detail}: Props) {
 
 /**
  * The detail view for a tapped place. The card's title and subtitle come from
- * the PlaceSummary already on the map feature; this loads the rest.
+ * the PlaceSummary already on the map feature; this loads the rest,
+ * apart from the address and contacts (see ContactDetails).
  */
 function PlaceDetails({id}: {id: string}) {
   const place = usePlace(id);
@@ -41,19 +42,11 @@ function PlaceDetails({id}: {id: string}) {
     return <Note>Details unavailable right now.</Note>;
   }
 
-  const {description, address, website, phone, independenceReason, vouchCount} = place.data;
-  const hasContact = Boolean(address || website || phone);
+  const {description, independenceReason, vouchCount} = place.data;
 
   return (
     <>
       {description ? <Line>{description}</Line> : null}
-      {hasContact ? (
-        <Section title="Details">
-          {address ? <Line>{address}</Line> : null}
-          {phone ? <Line>{phone}</Line> : null}
-          {website ? <Line>{website}</Line> : null}
-        </Section>
-      ) : null}
       {independenceReason || vouchCount > 0 ? (
         <Section title="Independence">
           {independenceReason ? <Line>{independenceReason}</Line> : null}

@@ -22,7 +22,8 @@ type Props = {
 
 /**
  * Buses or trains at their live positions, gliding from one report to the
- * next. No `beforeId`: they are what was asked for, so they draw on top.
+ * next. No `beforeId`: they are what was asked for, so they draw on top. There
+ * even when empty, so that vehicles arriving late stay under the search pin.
  */
 export function VehicleOverlay({mode, vehicles}: Props) {
   const theme = useTheme();
@@ -44,10 +45,6 @@ export function VehicleOverlay({mode, vehicles}: Props) {
       ),
     [mode, shown],
   );
-
-  if (shown.length === 0) {
-    return null;
-  }
 
   const source = `vehicles-${mode}`;
   return (

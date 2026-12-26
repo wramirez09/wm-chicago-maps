@@ -44,7 +44,7 @@ async function typeInto(response: ScriptedResponse, query: string) {
   await ReactTestRenderer.act(() => {
     renderer = ReactTestRenderer.create(
       <QueryClientProvider client={client}>
-        <SearchBar onSelect={jest.fn()} onSelectAddress={onSelectAddress} />
+        <SearchBar onClear={jest.fn()} onSelect={jest.fn()} onSelectAddress={onSelectAddress} />
       </QueryClientProvider>,
     );
   });

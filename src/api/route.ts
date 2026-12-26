@@ -5,7 +5,7 @@
  * a specific origin and destination, not kept in sync with render.
  */
 import {RouteLeg, RouteResult} from '@wm/shared';
-import {z} from 'zod';
+import {z, ZodError} from 'zod';
 
 import {ApiError, apiRequest} from './client';
 
@@ -72,6 +72,10 @@ export async function fetchRoute(
       signal,
     });
   } catch (error) {
+    if (error instanceof ZodError) {
+      // An answer this app cannot read; its details mean nothing to a person.
+      throw new Error(UNAVAILABLE[mode]);
+    }
     if (!(error instanceof ApiError)) {
       throw error;
     }

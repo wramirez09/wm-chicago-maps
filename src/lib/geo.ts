@@ -93,3 +93,10 @@ export function roundBbox(
   const round = (v: number) => Math.round(v * factor) / factor;
   return [round(west), round(south), round(east), round(north)];
 }
+
+/** Ground distance between two [lng, lat] points; flat-earth maths is exact enough within a city. */
+export function metresBetween([aLng, aLat]: [number, number], [bLng, bLat]: [number, number]): number {
+  const metresPerDegree = 111_320;
+  const east = (bLng - aLng) * Math.cos((((aLat + bLat) / 2) * Math.PI) / 180);
+  return Math.hypot(east, bLat - aLat) * metresPerDegree;
+}

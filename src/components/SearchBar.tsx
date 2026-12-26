@@ -38,9 +38,10 @@ const LOCAL_LIMIT_WITH_ADDRESSES = 5;
 type Props = {
   onSelect: (result: SearchResult) => void;
   onSelectAddress: (result: GeocodeResult) => void;
+  onClear: () => void;
 };
 
-export function SearchBar({onSelect, onSelectAddress}: Props) {
+export function SearchBar({onSelect, onSelectAddress, onClear}: Props) {
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   const [query, setQuery] = useState('');
@@ -99,7 +100,8 @@ export function SearchBar({onSelect, onSelectAddress}: Props) {
   const clear = useCallback(() => {
     setQuery('');
     inputRef.current?.clear();
-  }, []);
+    onClear();
+  }, [onClear]);
 
   const dismiss = useCallback(() => {
     setFocused(false);

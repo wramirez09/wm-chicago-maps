@@ -25,8 +25,8 @@ export function ReviewsPanel({drafts, onWrite, onDelete, onFindPlace}: Props) {
         <View style={styles.empty}>
           <Text style={styles.heading}>No reviews yet</Text>
           <Text style={styles.text}>
-            Posting isn’t open yet, but you can write a review now and keep it on this phone. Open a
-            landmark on the map, or an event that has started, and tap Write a review.
+            Posting isn’t open yet, but you can write a review now and keep it on this phone. Find a
+            place and tap See reviews, or open an event that has started.
           </Text>
           <InkButton main text="Find a place" onPress={onFindPlace} />
         </View>

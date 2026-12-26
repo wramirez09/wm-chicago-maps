@@ -18,7 +18,7 @@ import type {
 } from '../api/types';
 import type {LiveDetail} from '../components/SelectionDetails';
 import {LAYER_ACCENT, type LayerKey} from '../config/layers';
-import {MAX_ZOOM, MIN_ZOOM} from '../config/map';
+import {MAX_ZOOM, MIN_ZOOM, PLACE_ZOOM} from '../config/map';
 import {type Bounds, boundsOf} from '../lib/fitCamera';
 import {type Tracked, trackTrains} from '../lib/tracking';
 import {buildStreet, findCrossings, type Street} from './intersections';
@@ -161,7 +161,7 @@ export function searchLocations(index: SearchIndex, query: string, limit = 8): S
       layer: 'arterials',
       accent: LAYER_ACCENT.arterials,
       center,
-      zoom: 16,
+      zoom: PLACE_ZOOM,
     });
   }
 
@@ -212,7 +212,7 @@ function buildEntries(sources: SearchSources): Entry[] {
         live: {kind: 'place', id: properties.id},
         layer: 'landmarks',
         center: [geometry.coordinates[0], geometry.coordinates[1]],
-        zoom: 15,
+        zoom: PLACE_ZOOM,
       }),
     );
   }
@@ -244,7 +244,7 @@ function buildEntries(sources: SearchSources): Entry[] {
         tracked: trackTrains(properties.lines),
         layer: 'transit',
         center: [geometry.coordinates[0], geometry.coordinates[1]],
-        zoom: 15,
+        zoom: PLACE_ZOOM,
       }),
     );
   });

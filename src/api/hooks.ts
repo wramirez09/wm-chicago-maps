@@ -32,6 +32,7 @@ import {CHICAGO_BOUNDS} from '../config/map';
 import {dayBounds} from '../lib/events';
 import {ApiError, apiFetch, apiRequest, type RawResponse} from './client';
 import {fetchGeocode, GEOCODE_MIN_LENGTH} from './geocode';
+import {type ContactQuery, fetchPlaceContact} from './placeContact';
 import {BusDirections} from './nextBus';
 import {LAYER_RETRY, PERSIST_MAX_AGE, STALE} from './queryClient';
 import {type VehicleMode, Vehicles} from './vehicles';
@@ -56,6 +57,8 @@ export const apiKeys = {
   busDirections: () => ['bus-directions'] as const,
   events: (day: string) => ['events', day] as const,
   geocode: (query: string) => ['geocode', query] as const,
+  placeContact: ({name, near, lookupId}: ContactQuery) =>
+    ['place-contact', lookupId ?? null, name, near] as const,
 };
 
 /** The response schema for each layer `GET /v1/layers/:key` serves. */
@@ -203,6 +206,17 @@ export function useGeocode(query: string, options: Enabled = {}) {
     staleTime: STALE.geocode,
     retry: false,
     enabled: (options.enabled ?? true) && q.length >= GEOCODE_MIN_LENGTH,
+  });
+}
+
+/** One place's address, phone and website, once its card is open. Not persisted. */
+export function usePlaceContact(query: ContactQuery) {
+  return useQuery({
+    queryKey: apiKeys.placeContact(query),
+    queryFn: ({signal}) => fetchPlaceContact(query, signal),
+    // An answer lasts; a stand-in for one is asked again next time.
+    staleTime: ({state}) => (state.data?.contactKnown ? STALE.geocode : 0),
+    retry: false,
   });
 }
 

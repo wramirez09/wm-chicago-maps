@@ -1,8 +1,10 @@
 import React from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 
+import type {EventGroup} from '../lib/events';
 import type {ReviewSubject} from '../lib/reviewDrafts';
 import type {Tracked} from '../lib/tracking';
+import {ContactDetails, type ContactSubject} from './ContactDetails';
 import {type LiveDetail, SelectionDetails} from './SelectionDetails';
 import {inked, ROUNDED, type Theme, useThemedStyles} from '../config/theme';
 
@@ -20,8 +22,12 @@ export type MapSelection = {
   live?: LiveDetail;
   /** Buses or trains to show moving on the map while this is open. */
   tracked?: Tracked;
+  /** What to look up an address, phone and website for. */
+  contact?: ContactSubject;
   /** Set when this is something people can review. */
   review?: ReviewSubject;
+  /** The event this is, when it is one. */
+  event?: EventGroup;
 };
 
 type Props = {
@@ -46,6 +52,7 @@ export function FeatureCard({selection, onDismiss, footer}: Props) {
             {line}
           </Text>
         ))}
+        {selection.contact ? <ContactDetails subject={selection.contact} /> : null}
         {selection.live ? <SelectionDetails detail={selection.live} /> : null}
         {footer}
       </View>

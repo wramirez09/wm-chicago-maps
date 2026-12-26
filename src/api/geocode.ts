@@ -20,6 +20,10 @@ export const GEOCODE_MIN_LENGTH = 3;
 
 export type GeocodeResult = {
   id: string;
+  /** The backend's own id for it, when it sends one: finds exactly this place again. */
+  lookupId?: string;
+  /** What the place is called; null for a plain address. */
+  name: string | null;
   title: string;
   /** The rest of the label, or the whole label when it is all title. */
   subtitle: string;
@@ -69,6 +73,8 @@ function toResult(
     // Photon-backed results carry no stable id when the backend omits one;
     // position plus coordinates is unique within a response.
     id: id !== undefined ? String(id) : `geocode:${index}:${lng},${lat}`,
+    lookupId: id !== undefined ? String(id) : undefined,
+    name: properties.name,
     title,
     subtitle: rest || properties.label,
     center: [lng, lat],

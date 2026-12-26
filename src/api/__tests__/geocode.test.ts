@@ -36,12 +36,16 @@ describe('fetchGeocode', () => {
     expect(results).toEqual([
       {
         id: 'W405330583',
+        lookupId: 'W405330583',
+        name: 'Nathanael Greene Elementary School',
         title: 'Nathanael Greene Elementary School',
         subtitle: '3525 South Honore Street, Chicago',
         center: [-87.6712712, 41.8293346],
       },
       {
         id: 'geocode:1:-87.6711,41.8294',
+        lookupId: undefined,
+        name: null,
         title: '3525 South Honore Street',
         subtitle: 'Chicago',
         center: [-87.6711, 41.8294],

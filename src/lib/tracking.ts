@@ -10,7 +10,7 @@ import {MAX_TRACKED_ROUTES, type VehicleData} from '../api/vehicles';
 /** Routes to follow: "22" for buses, line names such as "Red" for trains. */
 export type Tracked = {bus: string[]; rail: string[]};
 
-const isCtaLine = (name: string) => name in CTA_LINE_COLORS;
+export const isCtaLine = (name: string) => name in CTA_LINE_COLORS;
 
 /** "12, 18, 146" as the stop and station layers list their routes. */
 const split = (list: string | null | undefined) =>

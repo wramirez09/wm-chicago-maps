@@ -1,14 +1,11 @@
 import {GeoJSONSource, Layer} from '@maplibre/maplibre-react-native';
 import React, {useMemo} from 'react';
 
-import {LABEL_ANCHOR_LAYER_ID} from '../../config/map';
+import {LABEL_ANCHOR_LAYER_ID, ROUTE_COLOR} from '../../config/map';
 import type {RouteData} from '../../api/route';
 import {useTheme} from '../../config/theme';
 
 const SOURCE_ID = 'route';
-
-/** Not a colour any road, rail line or layer uses, so the route stands out. */
-const ROUTE_COLOR = '#ff3dbb';
 
 type Props = {
   route: RouteData | null;

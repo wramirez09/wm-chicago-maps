@@ -155,6 +155,7 @@ describe('events and reviews', () => {
         },
       }),
     );
+    await press('See reviews');
     await press('Write a review');
     expect(says('Would you go back?')).toBe(true);
   });

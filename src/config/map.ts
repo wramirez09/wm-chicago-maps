@@ -19,6 +19,10 @@ export const MAP_IMAGES = {
   'sticker-star': require('../assets/sticker-star.png'),
   'sticker-tower': require('../assets/sticker-tower.png'),
   'sticker-wheel': require('../assets/sticker-wheel.png'),
+  'search-pin': require('../assets/search-pin.png'),
+  // White, to be tinted.
+  'mode-walk': require('../assets/mode-walk.png'),
+  'mode-drive': require('../assets/mode-drive.png'),
   // White, to sit on a marker in the route's colour.
   'vehicle-bus': require('../assets/vehicle-bus.png'),
   'vehicle-train': require('../assets/vehicle-train.png'),
@@ -55,6 +59,12 @@ export const CHICAGO_ZOOM = 11;
 
 /** [west, south, east, north] — city limits with a little breathing room. */
 export const CHICAGO_BOUNDS: LngLatBounds = [...CHICAGO_BBOX];
+
+/** Not a colour any road, rail line or layer uses, so the route stands out. */
+export const ROUTE_COLOR = '#ff3dbb';
+
+/** Close enough to see the buildings around one place that was searched for. */
+export const PLACE_ZOOM = 17;
 
 export const MIN_ZOOM = 9;
 export const MAX_ZOOM = 19;
