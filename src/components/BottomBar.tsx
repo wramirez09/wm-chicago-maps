@@ -45,7 +45,11 @@ export function BottomBar({tab: current, onTab, layout = 'phone'}: Props) {
           : [
               styles.bar,
               layout === 'portrait' && styles.centered,
-              {paddingBottom: insets.bottom, height: BOTTOM_BAR_HEIGHT + insets.bottom},
+              // A tablet's inset is small enough to centre the tabs in the whole bar.
+              {
+                paddingBottom: layout === 'portrait' ? 0 : insets.bottom,
+                height: BOTTOM_BAR_HEIGHT + insets.bottom,
+              },
             ]
       }>
       {TABS.map(({tab, text, label, icon}) => {
