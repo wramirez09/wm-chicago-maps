@@ -27,6 +27,8 @@ export const MAP_IMAGES = {
   // White, to sit on a marker in the route's colour.
   'vehicle-bus': require('../assets/vehicle-bus.png'),
   'vehicle-train': require('../assets/vehicle-train.png'),
+  // Points up from the edge of a marker, to be turned the way it is going.
+  'vehicle-heading': require('../assets/vehicle-heading.png'),
 };
 
 /**

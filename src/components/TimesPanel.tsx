@@ -1,6 +1,7 @@
 import React from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 
+import type {ApproachingData} from '../api/approaching';
 import type {BusStopPlace, NextBusResult, RouteDirections} from '../api/nextBus';
 import {
   HIGHLIGHT,
@@ -22,7 +23,11 @@ type Props = {
   mode: TimesMode;
   onModeChange: (mode: TimesMode) => void;
   onClose: () => void;
+  /** How tall the panel is, so the map can keep clear of it. */
+  onHeight: (height: number) => void;
   busDirections?: RouteDirections;
+  /** The next buses each way, for the bus answer showing. */
+  approachingBuses?: ApproachingData;
   stations: readonly Station[];
   onShowStop: (stop: BusStopPlace, route: string) => void;
   onBusAnswer: (result: NextBusResult | null) => void;
@@ -45,6 +50,7 @@ export function TimesPanel(props: Props) {
       <BusTimes
         visible={visible && mode === 'bus'}
         directions={props.busDirections}
+        approaching={props.approachingBuses}
         onShowStop={props.onShowStop}
         onAnswer={props.onBusAnswer}
       />
@@ -58,7 +64,9 @@ export function TimesPanel(props: Props) {
   );
 
   return (
-    <View style={visible ? styles.panel : styles.hidden}>
+    <View
+      style={visible ? styles.panel : styles.hidden}
+      onLayout={event => props.onHeight(event.nativeEvent.layout.height)}>
       {visible ? (
         <View style={styles.header}>
           <View style={styles.tabs}>

@@ -23,7 +23,7 @@ import {
   TransitLineCollection,
   TransitStationCollection,
 } from '@wm/shared';
-import {type QueryClient, useQuery, useQueryClient} from '@tanstack/react-query';
+import {type QueryClient, useQueries, useQuery, useQueryClient, type UseQueryResult} from '@tanstack/react-query';
 import {useEffect, useState} from 'react';
 import {AppState} from 'react-native';
 import type {z} from 'zod';
@@ -35,6 +35,7 @@ import {fetchGeocode, GEOCODE_MIN_LENGTH} from './geocode';
 import {type ContactQuery, fetchPlaceContact} from './placeContact';
 import {BusDirections} from './nextBus';
 import {LAYER_RETRY, PERSIST_MAX_AGE, STALE} from './queryClient';
+import {Approaching, type ApproachingData, type ApproachingQuery} from './approaching';
 import {type VehicleMode, Vehicles} from './vehicles';
 import {cacheStorage} from './storage';
 
@@ -54,6 +55,8 @@ export const apiKeys = {
   divvy: () => ['divvy'] as const,
   arrivals: (stop: string, mode: ArrivalsMode) => ['arrivals', mode ?? 'rail', stop] as const,
   vehicles: (mode: VehicleMode, routes: readonly string[]) => ['vehicles', mode, routes] as const,
+  approaching: (mode: VehicleMode, route: string, stop: string) =>
+    ['approaching', mode, route, stop] as const,
   busDirections: () => ['bus-directions'] as const,
   events: (day: string) => ['events', day] as const,
   geocode: (query: string) => ['geocode', query] as const,
@@ -290,6 +293,39 @@ export function useVehicles(mode: VehicleMode, routes: readonly string[]) {
     enabled: foreground && routes.length > 0,
     // The next poll is the retry.
     retry: false,
+  });
+}
+
+/** Every line's answer, once all have one; `failed` if one never will. */
+const allApproaching = (results: UseQueryResult<ApproachingData>[]) => {
+  const answers = results.flatMap(({data}) => (data ? [data] : []));
+  return {
+    answers: answers.length === results.length ? answers : [],
+    failed: results.some(({data, isError}) => isError && !data),
+  };
+};
+
+/**
+ * The next buses or trains each way at a stop. Polled like `useVehicles`: only
+ * while something is asked about and the app is on screen.
+ */
+export function useApproaching(query: ApproachingQuery | null) {
+  const foreground = useForeground();
+  return useQueries({
+    queries: (query?.routes ?? []).map(route => ({
+      queryKey: apiKeys.approaching(query!.mode, route, query!.stop),
+      queryFn: ({signal}: {signal: AbortSignal}) =>
+        apiRequest('/v1/transit/approaching', Approaching, {
+          query: {mode: query!.mode, route, stop: query!.stop},
+          signal,
+        }),
+      staleTime: STALE.vehicles,
+      refetchInterval: STALE.vehicles,
+      enabled: foreground,
+      // The next poll is the retry.
+      retry: false,
+    })),
+    combine: allApproaching,
   });
 }
 

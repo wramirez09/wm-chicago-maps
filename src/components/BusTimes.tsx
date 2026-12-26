@@ -18,6 +18,9 @@ import {
   runsDirection,
 } from '../api/nextBus';
 import {nearMe} from '../lib/device/nearMe';
+import type {ApproachingData} from '../api/approaching';
+import {wayColor} from '../lib/approaching';
+import {TimesRow} from './TimesRow';
 import {createTimesStyles} from './timesStyles';
 import {ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
 
@@ -26,6 +29,8 @@ type Props = {
   visible: boolean;
   /** Which directions each route runs; every direction is offered until known. */
   directions?: RouteDirections;
+  /** The next buses each way at the stop in the answer, kept current; absent until known. */
+  approaching?: ApproachingData;
   onShowStop: (stop: BusStopPlace, route: string) => void;
   /** Each new answer, and null when the question changes, so the map can follow. */
   onAnswer: (result: NextBusResult | null) => void;
@@ -51,7 +56,7 @@ const DIRECTION_NAMES: Record<string, string> = {
  * The Alexa skill's question as a form: which bus, where, and optionally which
  * way. An empty "where" means the closest stop to the user.
  */
-export function BusTimes({visible, directions, onShowStop, onAnswer}: Props) {
+export function BusTimes({visible, directions, approaching, onShowStop, onAnswer}: Props) {
   const styles = useThemedStyles(createStyles);
   const timesStyles = useThemedStyles(createTimesStyles);
   const theme = useTheme();
@@ -198,7 +203,15 @@ export function BusTimes({visible, directions, onShowStop, onAnswer}: Props) {
         )}
       </Pressable>
 
-      {result ? <Answer result={result} route={route.trim()} directions={directions} onShowStop={onShowStop} /> : null}
+      {result ? (
+        <Answer
+          result={result}
+          route={route.trim()}
+          directions={directions}
+          approaching={approaching}
+          onShowStop={onShowStop}
+        />
+      ) : null}
       {error ? <Text style={timesStyles.error}>{error}</Text> : null}
     </>
   );
@@ -208,11 +221,13 @@ function Answer({
   result: {speech, answer, stop},
   route,
   directions,
+  approaching,
   onShowStop,
 }: {
   result: NextBusResult;
   route: string;
   directions?: RouteDirections;
+  approaching?: ApproachingData;
   onShowStop: Props['onShowStop'];
 }) {
   const styles = useThemedStyles(createStyles);
@@ -237,6 +252,10 @@ function Answer({
               `No ${answer.routeId ?? route} stop within a 5-minute walk of you. Enter the cross streets instead.`
             : speech}
         </Text>
+        {/* Nothing the way that was asked about, but maybe the other. */}
+        {stop && approaching?.directions.some(({vehicles}) => vehicles.length > 0) ? (
+          <BothWays directions={approaching.directions} />
+        ) : null}
       </View>
     );
   }
@@ -246,23 +265,53 @@ function Answer({
   const toward = answer.destination ? `toward ${answer.destination}` : undefined;
   const stopName = stop?.name ?? answer.stopName;
   const [next, ...later] = minutes;
+  // Kept current, unlike the answer, so it takes over once it is there.
+  const live = approaching?.directions.some(({vehicles}) => vehicles.length > 0);
   return (
     <View style={timesStyles.answer} accessibilityLiveRegion="polite">
-      <Text style={timesStyles.sentence}>{['Bus', bus, heading, toward].filter(Boolean).join(' ')}</Text>
+      <Text style={timesStyles.sentence}>{['Bus', bus, ...(live ? [] : [heading, toward])].filter(Boolean).join(' ')}</Text>
       {stopName ? <Text style={timesStyles.detail}>at {stopName}</Text> : null}
-      <View style={styles.times}>
-        <Text style={styles.next}>{next <= 0 ? 'Due now' : `${next} min`}</Text>
-        {later.length > 0 ? (
-          <Text style={styles.later}>then {later.map(m => `${m} min`).join(', ')}</Text>
-        ) : null}
-        {answer.delayed ? <Text style={timesStyles.delayed}>Delayed</Text> : null}
-      </View>
+      {live ? (
+        <BothWays directions={approaching!.directions} />
+      ) : (
+        <View style={styles.times}>
+          <Text style={styles.next}>{next <= 0 ? 'Due now' : `${next} min`}</Text>
+          {later.length > 0 ? (
+            <Text style={styles.later}>then {later.map(m => `${m} min`).join(', ')}</Text>
+          ) : null}
+          {answer.delayed ? <Text style={timesStyles.delayed}>Delayed</Text> : null}
+        </View>
+      )}
       {stop ? (
         <Pressable onPress={() => onShowStop(stop, bus)} hitSlop={8} accessibilityRole="button">
           <Text style={timesStyles.link}>Show stop and directions</Text>
         </Pressable>
       ) : null}
     </View>
+  );
+}
+
+/** Each way along the route in the colour of its buses on the map. */
+function BothWays({directions}: Pick<ApproachingData, 'directions'>) {
+  return (
+    <>
+      {directions.map(({direction, toward, vehicles: [next, ...later]}, way) => (
+        <TimesRow
+          key={direction}
+          color={wayColor(way)}
+          title={toward ? `${direction} to ${toward}` : direction}
+          note={
+            !next
+              ? 'None on the way right now'
+              : later.length > 0
+                ? `then ${later.map(({minutes}) => `${minutes} min`).join(', ')}`
+                : undefined
+          }
+          delayed={next?.delayed}
+          minutes={next?.minutes ?? null}
+        />
+      ))}
+    </>
   );
 }
 

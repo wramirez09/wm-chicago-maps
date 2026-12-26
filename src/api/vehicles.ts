@@ -19,6 +19,9 @@ const Vehicle = z.object({
   delayed: z.boolean().optional().catch(undefined),
 });
 
+/** What is also known of one on its way to a stop that was asked about. */
+type OnItsWay = {minutes?: number; heading?: number; color?: string};
+
 export const Vehicles = z.object({fetchedAt: z.string(), vehicles: z.array(Vehicle)});
 
-export type VehicleData = z.infer<typeof Vehicle>;
+export type VehicleData = z.infer<typeof Vehicle> & OnItsWay;

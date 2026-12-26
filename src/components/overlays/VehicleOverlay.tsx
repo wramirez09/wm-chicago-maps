@@ -31,14 +31,17 @@ export function VehicleOverlay({mode, vehicles}: Props) {
   const collection = useMemo(
     () =>
       toPointCollection(
-        shown.map(({route, destination, coordinates}) => {
+        shown.map(({route, destination, coordinates, minutes, heading, color}) => {
           const toward = destination ? `to ${destination}` : '';
+          // How far off it is, for a stop that was asked about. Otherwise which
+          // bus it is; a train's colour already says which line it is on.
+          const short = minutes === undefined ? (mode === 'bus' ? route : '') : due(minutes);
           return {
-            color: mode === 'bus' ? LAYER_ACCENT.bus : lineColor(route),
-            // A train's colour already says which line it is on.
-            short: mode === 'bus' ? route : '',
-            full: mode === 'bus' ? [route, toward].filter(Boolean).join(' ') : toward,
+            color: color ?? (mode === 'bus' ? LAYER_ACCENT.bus : lineColor(route)),
+            short,
+            full: [short, toward].filter(Boolean).join(' '),
             coordinates,
+            ...(heading === undefined ? {} : {heading}),
           };
         }),
         vehicle => vehicle.coordinates,
@@ -49,6 +52,20 @@ export function VehicleOverlay({mode, vehicles}: Props) {
   const source = `vehicles-${mode}`;
   return (
     <GeoJSONSource id={source} data={collection}>
+      <Layer
+        id={`${source}-heading`}
+        type="symbol"
+        source={source}
+        filter={['has', 'heading']}
+        layout={{
+          'icon-image': 'vehicle-heading',
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 14, 1],
+          'icon-rotate': ['get', 'heading'],
+          'icon-rotation-alignment': 'map',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        }}
+      />
       <Layer
         id={`${source}-circle`}
         type="circle"
@@ -71,7 +88,7 @@ export function VehicleOverlay({mode, vehicles}: Props) {
           'icon-ignore-placement': true,
         }}
       />
-      {/* The bus number, then where it is headed once there is room. */}
+      {/* The bus number or its minutes away, then where it is headed once there is room. */}
       <Layer
         id={`${source}-label`}
         type="symbol"
@@ -97,6 +114,8 @@ export function VehicleOverlay({mode, vehicles}: Props) {
     </GeoJSONSource>
   );
 }
+
+const due = (minutes: number) => (minutes <= 0 ? 'Due' : `${minutes} min`);
 
 const lineColor = (line: string) =>
   (CTA_LINE_COLORS as Record<string, string>)[line] ?? LAYER_ACCENT.transit;

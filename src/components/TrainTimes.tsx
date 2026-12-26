@@ -25,6 +25,7 @@ import {
   type Station,
   type TrainGroup,
 } from '../lib/stations';
+import { TimesRow } from './TimesRow';
 import { createTimesStyles } from './timesStyles';
 
 export type TrainAnswer = { station: Station; lines: string[] };
@@ -304,21 +305,14 @@ function Trains({
             .filter(Boolean)
             .join(' · ');
           return (
-            <View key={key} style={styles.row}>
-              <LineDot line={name} />
-              <View style={styles.rowText}>
-                <Text style={timesStyles.sentence}>
-                  {destination ? `${name} to ${destination}` : `${name} Line`}
-                </Text>
-                {note ? <Text style={styles.later}>{note}</Text> : null}
-                {next.delayed ? (
-                  <Text style={timesStyles.delayed}>Delayed</Text>
-                ) : null}
-              </View>
-              <Text style={styles.next}>
-                {next.minutes <= 0 ? 'Due' : `${next.minutes} min`}
-              </Text>
-            </View>
+            <TimesRow
+              key={key}
+              color={theme.lineColors[name] ?? theme.muted}
+              title={destination ? `${name} to ${destination}` : `${name} Line`}
+              note={note}
+              delayed={next.delayed}
+              minutes={next.minutes}
+            />
           );
         },
       )}
@@ -358,13 +352,4 @@ const createStyles = (theme: Theme) =>
     },
     loading: { alignSelf: 'flex-start', marginVertical: 8 },
     list: { maxHeight: 210 },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      paddingVertical: 5,
-    },
-    rowText: { flex: 1 },
-    later: { ...ROUNDED, fontSize: 13, color: theme.muted },
-    next: { ...ROUNDED, fontSize: 19, fontWeight: '800', color: theme.link },
   });

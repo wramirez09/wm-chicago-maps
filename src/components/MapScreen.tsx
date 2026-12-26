@@ -15,6 +15,7 @@ import {
   Keyboard,
   type NativeSyntheticEvent,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -76,7 +77,8 @@ import {
 } from '../config/map';
 import type {GeocodeResult} from '../api/geocode';
 import {settingsStorage} from '../api/storage';
-import {type Bbox, useAreas, useBusDirections, useEvents, useLayer, usePlaces, useVehicles} from '../api/hooks';
+import type {ApproachingQuery} from '../api/approaching';
+import {type Bbox, useApproaching, useAreas, useBusDirections, useEvents, useLayer, usePlaces, useVehicles} from '../api/hooks';
 import type {VehicleData} from '../api/vehicles';
 import type {BusStopPlace, NextBusResult} from '../api/nextBus';
 import {fetchRoute, type RouteData, type RouteMode} from '../api/route';
@@ -129,9 +131,10 @@ import {
 import {type ReviewDraft, type ReviewSubject, useReviewDrafts} from '../lib/reviewDrafts';
 import {type Station, toStations} from '../lib/stations';
 import {isTilted, TILT, TILTED_FIT, zoomForPitch} from '../lib/tilt';
+import {comingHint, comingVehicles, nearestEachWay} from '../lib/approaching';
 import {mergeTracked, pointBeside, trackBuses, type Tracked, trackLegs, trackTrains, zoomToNearest} from '../lib/tracking';
 import type {SearchResult} from '../search/searchIndex';
-import {inked, ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
+import {HIGHLIGHT, inked, ON_HIGHLIGHT, ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
 
 /**
  * Inset from the screen's left and right edges, shared by every overlay control
@@ -218,6 +221,9 @@ export function MapScreen() {
   const answer = timesOpen ? answers[timesMode] : null;
   /** The stop or station the times panel is answering for. */
   const panelStop = answer?.stop ?? null;
+  const timesHeight = useRef(0);
+  /** The stop the map has zoomed out from, to show what is coming to it. */
+  const [zoomedFrom, setZoomedFrom] = useState<[number, number] | null>(null);
   const busDirections = useBusDirections({enabled: timesOpen});
   // Which stop's card was last framed.
   const framed = useRef<string | null>(null);
@@ -328,19 +334,31 @@ export function MapScreen() {
   }
   const landmarkData = landmarks.data ?? lastLandmarks.current;
 
-  // Live buses and trains, for whatever was asked about: the open card, the
-  // rides of a transit trip, or the bus times answer.
+  // For a times answer, the next few each way at its stop.
+  const coming = useApproaching(answer?.approaching ?? null);
+  const comingMode = coming.answers.length > 0 ? answer?.approaching?.mode : undefined;
+  const comingMarkers = useMemo(
+    () => (comingMode ? comingVehicles(comingMode, coming.answers) : NO_VEHICLES),
+    [coming.answers, comingMode],
+  );
+  // Without those, all of its buses or trains.
+  const answerTracked = answer?.approaching && !coming.failed ? null : answer?.tracked;
+
+  // Live buses and trains, for whatever else was asked about: the open card, or
+  // the rides of a transit trip.
   const tracked = useMemo(
     () =>
       mergeTracked(
         route ? trackLegs(route.legs) : null,
         selected?.tracked,
-        answer?.tracked,
+        answerTracked,
       ),
-    [answer?.tracked, route, selected?.tracked],
+    [answerTracked, route, selected?.tracked],
   );
   const buses = useVehicles('bus', tracked.bus);
   const trains = useVehicles('rail', tracked.rail);
+  const busMarkers = useMarkers(comingMode === 'bus' ? comingMarkers : NO_VEHICLES, buses.data?.vehicles);
+  const trainMarkers = useMarkers(comingMode === 'rail' ? comingMarkers : NO_VEHICLES, trains.data?.vehicles);
 
   // One day of events, shared by the list and the map.
   const days = upcomingDays(Date.now(), EVENT_DAYS);
@@ -722,6 +740,10 @@ export function MapScreen() {
       const bus = {
         tracked: known && routeId ? trackBuses(routeId) : null,
         stop: result?.stop?.coordinates ?? null,
+        approaching:
+          known && routeId && result?.stop
+            ? {mode: 'bus' as const, routes: [routeId], stop: result.stop.id}
+            : null,
       };
       setAnswers(current => ({...current, bus}));
       if (result?.stop) {
@@ -734,9 +756,11 @@ export function MapScreen() {
 
   const handleTrainAnswer = useCallback(
     (result: TrainAnswer | null) => {
+      const lines = trackTrains(result?.lines.join(','));
       const train = result && {
-        tracked: trackTrains(result.lines.join(',')),
+        tracked: lines,
         stop: result.station.coordinates,
+        approaching: {mode: 'rail' as const, routes: lines.rail, stop: result.station.id},
       };
       setAnswers(current => ({...current, train}));
     },
@@ -751,6 +775,25 @@ export function MapScreen() {
       cameraRef.current?.easeTo({...belowPanel(trainStop, PLACE_ZOOM, angle.current.bearing, layoutRef.current), duration: 600});
     }
   }, [stopFollowing, trainStop]);
+
+  const zoomedOut = panelStop !== null && zoomedFrom === panelStop;
+  /** Out to the next vehicle each way, or back in on the stop. */
+  const toggleComing = useCallback(() => {
+    if (!panelStop) {
+      return;
+    }
+    stopFollowing();
+    const bounds = zoomedOut ? null : boundsOf([panelStop, ...nearestEachWay(coming.answers)]);
+    setZoomedFrom(bounds ? panelStop : null);
+    if (bounds) {
+      // On a phone the search bar's room is already left, and on a tablet on
+      // its side the panel is beside the map.
+      const above = layout === 'landscape' ? 0 : timesHeight.current - (layout === 'phone' ? SEARCH_FIELD_HEIGHT : 0);
+      showAll(bounds, layout === 'phone' ? barHeight + MARKER_LABEL : 0, Math.max(0, above));
+    } else {
+      cameraRef.current?.easeTo({...belowPanel(panelStop, PLACE_ZOOM, angle.current.bearing, layoutRef.current), duration: 600});
+    }
+  }, [barHeight, coming.answers, layout, panelStop, showAll, stopFollowing, zoomedOut]);
 
   /** From a train answer to the station's card, as tapping it would open. */
   const handleShowStation = useCallback(
@@ -1264,13 +1307,33 @@ export function MapScreen() {
     hints.push("You're outside Chicago, so the map stays on the city");
   }
 
+  const comingText = comingMode ? comingHint(comingMode, coming.answers, comingMarkers.length) : null;
+  if (comingText && comingMarkers.length === 0) {
+    hints.push(comingText);
+  }
   hints.push(...liveHints(tracked.bus, buses, 'bus', 'buses'));
   hints.push(...liveHints(tracked.rail, trains, 'train', 'trains'));
-  const hintViews = hints.map(hint => (
-    <View key={hint} style={styles.hint}>
-      <Text style={styles.hintText}>{hint}</Text>
-    </View>
-  ));
+  const hintViews = (
+    <>
+      {comingText && comingMarkers.length > 0 ? (
+        // They are usually farther off than the close-up of the stop shows.
+        <Pressable
+          onPress={toggleComing}
+          hitSlop={8}
+          style={[styles.hint, styles.hintButton]}
+          accessibilityRole="button">
+          <Text style={[styles.hintText, styles.hintButtonText]}>
+            {zoomedOut ? 'Back to the stop' : comingText}
+          </Text>
+        </Pressable>
+      ) : null}
+      {hints.map(hint => (
+        <View key={hint} style={styles.hint}>
+          <Text style={styles.hintText}>{hint}</Text>
+        </View>
+      ))}
+    </>
+  );
 
   return (
     <View style={styles.container}>
@@ -1439,8 +1502,8 @@ export function MapScreen() {
             }))}
           />
 
-          <VehicleOverlay mode="bus" vehicles={buses.data?.vehicles ?? NO_VEHICLES} />
-          <VehicleOverlay mode="rail" vehicles={trains.data?.vehicles ?? NO_VEHICLES} />
+          <VehicleOverlay mode="bus" vehicles={busMarkers} />
+          <VehicleOverlay mode="rail" vehicles={trainMarkers} />
 
           {/* Hidden while a route leads somewhere else, or it would look like its end. */}
           <SearchPinOverlay
@@ -1535,7 +1598,11 @@ export function MapScreen() {
           mode={timesMode}
           onModeChange={setTimesMode}
           onClose={() => setTab('map')}
+          onHeight={height => {
+            timesHeight.current = height;
+          }}
           busDirections={busDirections.data?.routes}
+          approachingBuses={comingMode === 'bus' ? coming.answers[0] : undefined}
           stations={stations}
           onShowStop={handleShowBusStop}
           onBusAnswer={handleBusAnswer}
@@ -1597,7 +1664,7 @@ export function MapScreen() {
       {layout === 'landscape' && !guiding ? (
         <View
           style={[styles.sideHints, {top: insets.top + EDGE, left: frame.left + (floating ? FLOAT_ROOM : MARGIN)}]}
-          pointerEvents="none">
+          pointerEvents="box-none">
           {hintViews}
         </View>
       ) : null}
@@ -1770,11 +1837,18 @@ const ROUTE_ROOM = 64;
 const HERE = 30;
 /** The guidance banner is taller still. */
 const GUIDE_ROOM = 90;
+/** The text under a vehicle's marker. */
+const MARKER_LABEL = 24;
 /** A card with only a title and the directions buttons, and its margin. */
 const SHORT_CARD = 130;
 
 /** The vehicles and place a times answer is about. */
-type TimesAnswer = {tracked: Tracked | null; stop: [number, number] | null};
+type TimesAnswer = {
+  tracked: Tracked | null;
+  stop: [number, number] | null;
+  /** What to watch for at that stop. */
+  approaching: ApproachingQuery | null;
+};
 
 const NO_ANSWERS: Record<TimesMode, TimesAnswer | null> = {bus: null, train: null};
 
@@ -1791,6 +1865,17 @@ const ARRIVED_WITHIN = 1.5;
 function belowPanel(stop: readonly [number, number], zoom: number, bearing: number, layout: Layout) {
   // A tablet on its side has the panel beside the map.
   return {center: pointBeside(stop, {up: layout === 'landscape' ? 0 : 150}, zoom, bearing), zoom};
+}
+
+/** The ones coming to a stop, then any others being followed, each once. */
+function useMarkers(coming: VehicleData[], followed: VehicleData[] = NO_VEHICLES): VehicleData[] {
+  return useMemo(() => {
+    if (coming.length === 0) {
+      return followed;
+    }
+    const ids = new Set(coming.map(({id}) => id));
+    return [...coming, ...followed.filter(({id}) => !ids.has(id))];
+  }, [coming, followed]);
 }
 
 /** One line on what the moving markers are, or why there are none. */
@@ -1880,6 +1965,8 @@ const createStyles = (theme: Theme) =>
       paddingVertical: 6,
       paddingHorizontal: 11,
     },
+    hintButton: {backgroundColor: HIGHLIGHT, borderWidth: 2, borderColor: theme.ink, paddingVertical: 8},
+    hintButtonText: {color: ON_HIGHLIGHT, fontSize: 13, fontWeight: '700'},
     hintText: {...ROUNDED, fontSize: 12, color: '#ffffff', fontWeight: '500'},
     locateWrapper: {position: 'absolute', right: EDGE, alignItems: 'flex-end', gap: 10},
     searchRow: {flexDirection: 'row', alignItems: 'flex-start', gap: STACK_GAP},
