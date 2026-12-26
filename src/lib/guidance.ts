@@ -265,6 +265,8 @@ export type View = {
       /** Metres to it, or null when its place is not certain. */
       distance: number | null;
       then: TurnStep | null;
+      /** Everything after this move, the end of this part included. */
+      rest: TurnStep[];
     }
   | {stage: 'board'; part: RidePart; departs: number | null; next: WalkPart | null}
   | {
@@ -332,7 +334,7 @@ export function viewOf(guide: Guide, progress: Progress, destination: string, no
   const [move, then] = [...upcoming, null];
   const setOff = move === part.moves[0];
   const distance = !move ? part.to - along : setOff || move.at === null ? null : Math.max(0, move.at - along);
-  return {...base, stage: 'move', drive: part.kind === 'drive', move: move ?? end, distance, then: move ? (then ?? end) : null};
+  return {...base, stage: 'move', drive: part.kind === 'drive', move: move ?? end, distance, then: move ? (then ?? end) : null, rest: move ? [...upcoming.slice(1), end] : []};
 }
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));

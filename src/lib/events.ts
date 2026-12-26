@@ -24,6 +24,7 @@ const clockFormat = new Intl.DateTimeFormat('en-US', {
   hour: 'numeric',
   minute: '2-digit',
 });
+const hourFormat = new Intl.DateTimeFormat('en-US', {timeZone: ZONE, hour: 'numeric', hourCycle: 'h23'});
 const monthDayFormat = new Intl.DateTimeFormat('en-US', {timeZone: ZONE, month: 'short', day: 'numeric'});
 // Calendar days are plain dates, so they are named without a time zone.
 const weekdayFormat = new Intl.DateTimeFormat('en-US', {timeZone: 'UTC', weekday: 'short'});
@@ -33,6 +34,9 @@ export function chicagoDay(time: number): string {
   const [month, date, year] = dayFormat.format(time).split('/');
   return `${year}-${month}-${date}`;
 }
+
+/** The hour in Chicago, from 0 to 23. */
+export const chicagoHour = (time: number) => Number(hourFormat.format(time)) % 24;
 
 /** When a Chicago day starts: 5 or 6 hours after UTC's, by the season. */
 function startOf(day: string): number {
@@ -59,6 +63,35 @@ export function upcomingDays(now: number, count: number): DayOption[] {
       date: date.getUTCDate(),
     };
   });
+}
+
+export type CalendarDay = {day: string; text: string; label: string; past: boolean};
+
+const calendarFormat = new Intl.DateTimeFormat('en-US', {timeZone: 'UTC', month: 'short', day: 'numeric'});
+const fullDayFormat = new Intl.DateTimeFormat('en-US', {timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric'});
+
+/** The weeks from today's on, Sunday first, for a calendar. The month shows where it changes. */
+export function calendarWeeks(today: string, count = 6): CalendarDay[][] {
+  const start = Date.parse(`${today}T00:00:00Z`);
+  const sunday = start - new Date(start).getUTCDay() * DAY;
+  return Array.from({length: count}, (_, week) =>
+    Array.from({length: 7}, (__, weekday) => {
+      const date = new Date(sunday + (week * 7 + weekday) * DAY);
+      const first = date.getUTCDate() === 1 || (week === 0 && weekday === 0);
+      return {
+        day: date.toISOString().slice(0, 10),
+        text: first ? calendarFormat.format(date) : String(date.getUTCDate()),
+        label: fullDayFormat.format(date),
+        past: date.getTime() < start,
+      };
+    }),
+  );
+}
+
+/** "Sat 26", for a day that is not in the row of days. */
+export function dayName(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  return `${weekdayFormat.format(date)} ${date.getUTCDate()}`;
 }
 
 export type EventTime = {start: number; end: number | null};

@@ -1,9 +1,8 @@
-import React, {useRef} from 'react';
+import React from 'react';
 import {
   ActivityIndicator,
   Animated,
   Image,
-  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,13 +18,14 @@ import {exactClock} from '../lib/events';
 import {formatDistance, formatDuration} from '../lib/format';
 import {hasRide, isArrival, mergeWalks, rideName, tripTimes} from '../lib/trip';
 import {readTurn} from '../lib/turns';
+import {usePull} from '../lib/usePull';
 import {ROUTE_MODES} from './DirectionsAction';
 import {InkButton} from './InkButton';
 import {legDuration, readableOn, rideImage, TripTimeline, useLineColor} from './TripTimeline';
 import {TurnIcon} from './TurnIcon';
 import {TurnList} from './TurnList';
 
-type Props = {
+export type DirectionsProps = {
   destination: string;
   mode: RouteMode;
   route: RouteData | null;
@@ -49,11 +49,8 @@ type Props = {
   onHeight: (height: number) => void;
 };
 
-/** Pulled at least this far, the sheet goes the way it was pulled. */
-const PULL = 50;
-
 /** How to get to a place: the ways there, and every step of the chosen one. */
-export function DirectionsSheet(props: Props) {
+export function DirectionsSheet(props: DirectionsProps) {
   const {destination, mode, route, askedAt, loading, error, steps, onSteps, down, onDown, maxHeight, onClear, onStart, onHeight} = props;
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
@@ -61,31 +58,15 @@ export function DirectionsSheet(props: Props) {
   const riding = route !== null && hasRide(route);
   const outline = riding && !steps;
 
-  const pulled = useRef(new Animated.Value(0)).current;
-  const onDownRef = useRef(onDown);
-  onDownRef.current = onDown;
-  const pan = useRef(
-    PanResponder.create({
-      // A tap stays a tap; only a clear pull up or down is ours.
-      onMoveShouldSetPanResponder: (_, {dx, dy}) => Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx),
-      onPanResponderMove: (_, {dy}) => pulled.setValue(Math.max(0, dy)),
-      onPanResponderRelease: (_, {dy}) => {
-        if (Math.abs(dy) > PULL) {
-          onDownRef.current(dy > 0);
-        }
-        Animated.spring(pulled, {toValue: 0, useNativeDriver: true, bounciness: 0}).start();
-      },
-      onPanResponderTerminate: () => pulled.setValue(0),
-    }),
-  ).current;
+  const {panHandlers, translateY} = usePull(onDown);
 
   const title = route ? headline(route, destination, askedAt) : `To ${destination}`;
 
   return (
     <Animated.View
       onLayout={event => onHeight(event.nativeEvent.layout.height)}
-      style={[styles.sheet, {maxHeight, paddingBottom: insets.bottom + 10, transform: [{translateY: pulled}]}]}>
-      <View {...pan.panHandlers}>
+      style={[styles.sheet, {maxHeight, paddingBottom: insets.bottom + 10, transform: [{translateY}]}]}>
+      <View {...panHandlers}>
         <Pressable
           onPress={() => onDown(!down)}
           style={styles.handle}
@@ -132,7 +113,7 @@ export function DirectionsSheet(props: Props) {
 }
 
 /** "33 min to Wrigley Field", or "1.7 mi, get there 7:54 PM" without a timetable. */
-function headline(route: RouteData, destination: string, askedAt: number): string {
+export function headline(route: RouteData, destination: string, askedAt: number): string {
   if (hasRide(route)) {
     return `${formatDuration(route.durationSeconds)} to ${destination}`;
   }
@@ -141,7 +122,12 @@ function headline(route: RouteData, destination: string, askedAt: number): strin
 }
 
 /** Walk, transit and drive, with the time each takes once it is known. */
-function Modes({mode: current, times, loading, onRequest}: Props) {
+export function Modes({
+  mode: current,
+  times,
+  loading,
+  onRequest,
+}: Pick<DirectionsProps, 'mode' | 'times' | 'loading' | 'onRequest'>) {
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   return (
@@ -164,7 +150,7 @@ function Modes({mode: current, times, loading, onRequest}: Props) {
             accessibilityState={{selected: active, busy: active && loading}}>
             <Image source={image} style={[styles.modeIcon, {tintColor: active ? ON_HIGHLIGHT : theme.muted}]} />
             <Text style={[styles.modeText, active && styles.modeTextActive]} numberOfLines={1}>
-              {time ?? label}
+              {time?.replace(/(h \d+) min$/, '$1 m') ?? label}
             </Text>
           </Pressable>
         );
@@ -176,42 +162,55 @@ function Modes({mode: current, times, loading, onRequest}: Props) {
 /** When to leave, what it takes, and the first thing to do. */
 function TripOutline({route}: {route: RouteData}) {
   const styles = useThemedStyles(createStyles);
-  const legs = mergeWalks(route.legs);
-  const {leave, arrive} = tripTimes(route, 0);
-  const rides = legs.filter(leg => leg.mode !== 'walk');
-  const live = rides.every(leg => leg.timesAre === 'realtime');
   return (
     <View style={styles.outline}>
-      {leave !== null && arrive !== null ? (
+      <TripWhen route={route} />
+      <TripParts route={route} />
+      <FirstStep legs={mergeWalks(route.legs)} />
+    </View>
+  );
+}
+
+/** When to leave and arrive, and whether that is live. */
+export function TripWhen({route}: {route: RouteData}) {
+  const styles = useThemedStyles(createStyles);
+  const {leave, arrive} = tripTimes(route, 0);
+  const live = route.legs.every(leg => leg.mode === 'walk' || leg.timesAre === 'realtime');
+  return leave !== null && arrive !== null ? (
+    <View>
+      <View style={styles.when}>
         <View>
-          <View style={styles.when}>
-            <View>
-              <Text style={styles.label}>Leave by</Text>
-              <Text style={styles.leave}>{exactClock(leave)}</Text>
-            </View>
-            <View style={styles.arrive}>
-              <Text style={styles.label}>Get there</Text>
-              <Text style={styles.there}>{exactClock(arrive)}</Text>
-            </View>
-          </View>
-          <Text style={styles.label}>{live ? 'Live times' : 'Scheduled times, not live'}</Text>
+          <Text style={styles.label}>Leave by</Text>
+          <Text style={styles.leave}>{exactClock(leave)}</Text>
         </View>
-      ) : (
-        <Text style={styles.there}>
-          {formatDuration(route.durationSeconds)}, {formatDistance(route.distanceMeters)}
-        </Text>
-      )}
-      <View
-        style={styles.parts}
-        accessible
-        accessibilityLabel={legs
-          .map(leg => `${leg.mode === 'walk' ? 'Walk' : rideName(leg)} ${legDuration(leg)}`)
-          .join(', ')}>
-        {legs.map((leg, index) => (
-          <Part key={index} leg={leg} />
-        ))}
+        <View style={styles.arrive}>
+          <Text style={styles.label}>Get there</Text>
+          <Text style={styles.there}>{exactClock(arrive)}</Text>
+        </View>
       </View>
-      <FirstStep legs={legs} />
+      <Text style={styles.label}>{live ? 'Live times' : 'Scheduled times, not live'}</Text>
+    </View>
+  ) : (
+    <Text style={styles.there}>
+      {formatDuration(route.durationSeconds)}, {formatDistance(route.distanceMeters)}
+    </Text>
+  );
+}
+
+/** The walks and rides in order, with the minutes each takes. */
+export function TripParts({route}: {route: RouteData}) {
+  const styles = useThemedStyles(createStyles);
+  const legs = mergeWalks(route.legs);
+  return (
+    <View
+      style={styles.parts}
+      accessible
+      accessibilityLabel={legs
+        .map(leg => `${leg.mode === 'walk' ? 'Walk' : rideName(leg)} ${legDuration(leg)}`)
+        .join(', ')}>
+      {legs.map((leg, index) => (
+        <Part key={index} leg={leg} />
+      ))}
     </View>
   );
 }

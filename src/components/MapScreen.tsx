@@ -41,6 +41,11 @@ import {ReviewsPanel} from './ReviewsPanel';
 import {SEARCH_FIELD_HEIGHT, SearchBar} from './SearchBar';
 import {type TimesMode, TimesPanel} from './TimesPanel';
 import type {TrainAnswer} from './TrainTimes';
+import {Dialog} from './tablet/Dialog';
+import {FiltersPanel} from './tablet/EventControls';
+import {AllEvents, type EventListProps, EventsColumn, NearbyGrid, NearbyList} from './tablet/EventLists';
+import {Sheet} from './tablet/Sheet';
+import {TabletDirections} from './tablet/TabletDirections';
 import {ArterialOverlay} from './overlays/ArterialOverlay';
 import {BoundaryOverlay} from './overlays/BoundaryOverlay';
 import {BusOverlay} from './overlays/BusOverlay';
@@ -107,13 +112,26 @@ import {
   type TouchPoint,
 } from '../lib/recenter';
 import {type Bounds, boundsOf, fitCamera} from '../lib/fitCamera';
-import {type EventGroup, eventsCredit, groupEvents, upcomingDays} from '../lib/events';
+import {filterEvents, NO_FILTERS} from '../lib/eventFilters';
+import {chicagoHour, dayName, type EventGroup, eventsCredit, groupEvents, upcomingDays} from '../lib/events';
+import {
+  FLOAT,
+  FLOAT_ROOM,
+  GUIDE_COLUMN,
+  type Layout,
+  MARGIN,
+  PANEL,
+  RAIL,
+  SHEET_DOWN,
+  SHEET_OVERLAP,
+  useLayout,
+} from '../lib/layout';
 import {type ReviewDraft, type ReviewSubject, useReviewDrafts} from '../lib/reviewDrafts';
 import {type Station, toStations} from '../lib/stations';
 import {isTilted, TILT, TILTED_FIT, zoomForPitch} from '../lib/tilt';
-import {degreesPerPoint, mergeTracked, trackBuses, type Tracked, trackLegs, trackTrains, zoomToNearest} from '../lib/tracking';
+import {mergeTracked, pointBeside, trackBuses, type Tracked, trackLegs, trackTrains, zoomToNearest} from '../lib/tracking';
 import type {SearchResult} from '../search/searchIndex';
-import {ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
+import {inked, ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
 
 /**
  * Inset from the screen's left and right edges, shared by every overlay control
@@ -169,6 +187,10 @@ export function MapScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraRef>(null);
+  const layout = useLayout();
+  const tablet = layout !== 'phone';
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
   const [selected, setSelected] = useState<MapSelection | null>(null);
   // What the last search found. It keeps its pin when the card is closed.
   const [pinned, setPinned] = useState<MapSelection | null>(null);
@@ -178,6 +200,12 @@ export function MapScreen() {
   const listOpen = tab === 'events' || tab === 'reviews';
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [openEvent, setOpenEvent] = useState<EventGroup | null>(null);
+  // Tablets only: they have room to narrow the events down, and to list them all.
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [allEvents, setAllEvents] = useState(false);
+  /** The list pulled down to see the map, on an upright tablet. */
+  const [listDown, setListDown] = useState(false);
   const [reviewing, setReviewing] = useState<ReviewSubject | null>(null);
   /** The place whose reviews are open. */
   const [reviewsOf, setReviewsOf] = useState<ReviewSubject | null>(null);
@@ -194,7 +222,8 @@ export function MapScreen() {
   // The zoom the open card's feature was shown at.
   const openedZoom = useRef(CHICAGO_ZOOM);
   const [chosenLayers, setChosenLayers] =
-    useState<LayerVisibility>(INITIAL_VISIBILITY);
+    // A tablet opens with its list of events, so they are on the map too.
+    useState<LayerVisibility>(() => ({...INITIAL_VISIBILITY, events: tablet}));
   // Buses drawn only because a stop was opened from bus times. They go when
   // its card does, unless the user has the layer on anyway.
   const [busesForStop, setBusesForStop] = useState(false);
@@ -213,6 +242,8 @@ export function MapScreen() {
     bearing: tilted ? TILT.bearing : 0,
   };
   const angle = useRef({pitch: opening.pitch, bearing: opening.bearing});
+  /** The zoom the map last came to rest at; null until it has. */
+  const reportedZoom = useRef<number | null>(null);
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
   const [recenterMode, setRecenterMode] = useState<RecenterMode>('off');
   const [outsideChicago, setOutsideChicago] = useState(false);
@@ -220,6 +251,8 @@ export function MapScreen() {
   const barHeight = insets.bottom + BOTTOM_BAR_HEIGHT;
   // On iOS the map keeps its own controls inside the safe area already.
   const mapInsets = Platform.OS === 'ios' ? NO_INSETS : insets;
+  // On a phone the layers cover whatever else is open.
+  const layersCover = layersOpen && !tablet;
   const cardHeight = useRef(0);
   const screen = useWindowDimensions();
   const outsideChicagoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -312,14 +345,16 @@ export function MapScreen() {
   const today = days[0].day;
   const eventDay = pickedDay && pickedDay >= today ? pickedDay : today;
   const eventsOnMap = visibility.events || tab === 'events';
-  const dayEvents = useEvents(eventDay, {enabled: eventsOnMap});
+  const dayEvents = useEvents(eventDay, {enabled: eventsOnMap || tablet});
   const events = useMemo(
     () => groupEvents(dayEvents.data, eventDay, Date.now()),
     [dayEvents.data, eventDay],
   );
-  const eventDayName = days
-    .filter(option => option.day === eventDay)
-    .map(({name, date}) => (eventDay === today ? name : `${name} ${date}`))[0];
+  const eventDayName = eventDay === today ? 'Today' : dayName(eventDay);
+  const listed = useMemo(
+    () => (tablet ? filterEvents(events, filters, userLocation) : events),
+    [events, filters, tablet, userLocation],
+  );
 
   // Boundary polygons are fetched only while their layer is on.
   const communityAreas = useAreas({enabled: visibility.neighborhoods});
@@ -352,6 +387,12 @@ export function MapScreen() {
     },
     [],
   );
+
+  /** A camera on one spot, clear of the card that opens over the map beside a tablet's panel. */
+  const focus = useCallback((spot: readonly [number, number], zoom: number) => {
+    const right = layoutRef.current === 'landscape' ? -FLOAT_ROOM / 2 : 0;
+    return {center: pointBeside(spot, {right}, zoom, angle.current.bearing), zoom};
+  }, []);
 
   /**
    * Any camera move we start ourselves (a tapped feature, a search result) has
@@ -417,6 +458,7 @@ export function MapScreen() {
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
       const {bounds, zoom, center, bearing, pitch} = event.nativeEvent;
       setViewport({zoom, center, bearing, pitch});
+      reportedZoom.current = zoom;
       angle.current = {pitch, bearing};
       if (guidingRef.current) {
         // It tilts the map itself, and moves too often to look for places.
@@ -464,6 +506,8 @@ export function MapScreen() {
       // It has a card to show, which a list would cover.
       setTab(current => (current === 'times' ? current : 'map'));
       setOpenEvent(null);
+      setReviewsOf(null);
+      setAllEvents(false);
     }
     // Going from one bus stop to the next keeps the buses.
     setBusesForStop(current => current && layer === 'bus');
@@ -505,13 +549,12 @@ export function MapScreen() {
         if (center) {
           openedZoom.current = FOCUS_ZOOM[layer];
           cameraRef.current?.easeTo({
-            center,
-            zoom: FOCUS_ZOOM[layer],
+            ...focus(center, FOCUS_ZOOM[layer]),
             duration: 400,
           });
         }
       },
-    [select, stopFollowing],
+    [focus, select, stopFollowing],
   );
 
   /**
@@ -535,18 +578,59 @@ export function MapScreen() {
     [],
   );
 
+  const routeOpen = Boolean(selected && routeMode && !layersCover && !listOpen && !guiding);
+  // The sheet of an upright tablet: events until a place is picked, or its route.
+  const nearbyOpen = tab === 'map' && !selected && !guiding;
+  const listHeight =
+    layout !== 'portrait' || !(listOpen || nearbyOpen)
+      ? 0
+      : listDown
+        ? SHEET_DOWN
+        : Math.round(screen.height * (listOpen ? 0.7 : 0.62)) - barHeight;
+  const routeHeight =
+    layout === 'portrait' && routeOpen ? (routeDown ? SHEET_DOWN + insets.bottom : Math.round(screen.height * 0.45)) : 0;
+  // What the panel or sheet leaves of the map. The map is made that size, so
+  // that whatever centres on it is centred on what can be seen.
+  const frame = useMemo(
+    () => ({
+      left: layout === 'landscape' && !guiding ? RAIL + PANEL : 0,
+      bottom:
+        layout !== 'portrait' || guiding
+          ? 0
+          : routeHeight > 0
+            ? routeHeight - SHEET_OVERLAP
+            : barHeight + Math.max(0, listHeight - SHEET_OVERLAP),
+    }),
+    [barHeight, guiding, layout, listHeight, routeHeight],
+  );
+
   /** Shows all of an area between the search bar and a card this tall. */
   const showAll = useCallback(
     (bounds: Bounds, card: number, above = 0, pitch = angle.current.pitch) => {
+      // On a tablet the map is only as big as what shows of it.
       const camera = fitCamera(
         bounds,
-        screen,
-        {
-          top: insets.top + EDGE + SEARCH_FIELD_HEIGHT + HINT_ROOM + above,
-          bottom: card + 24,
-          left: 32,
-          right: 32,
-        },
+        {width: screen.width - frame.left, height: screen.height - frame.bottom},
+        layout === 'phone'
+          ? {
+              top: insets.top + EDGE + SEARCH_FIELD_HEIGHT + HINT_ROOM + above,
+              bottom: card + 24,
+              left: 32,
+              right: 32,
+            }
+          : layout === 'portrait'
+            ? {
+                top: insets.top + (guiding ? 150 : 90) + above,
+                bottom: card + 48 + (guiding ? MARGIN : SHEET_OVERLAP),
+                left: 48,
+                right: 90,
+              }
+            : {
+                top: insets.top + 48,
+                bottom: 48,
+                left: guiding ? GUIDE_COLUMN + 2 * MARGIN : card > 0 ? FLOAT_ROOM + 16 : 48,
+                right: 90,
+              },
         {min: MIN_ZOOM, max: 16},
       );
       const zoom = isTilted(pitch)
@@ -555,7 +639,7 @@ export function MapScreen() {
       openedZoom.current = zoom;
       moveLeaning({center: camera.center, zoom, pitch, bearing: 0});
     },
-    [insets.top, moveLeaning, screen],
+    [frame.bottom, frame.left, guiding, insets.top, layout, moveLeaning, screen],
   );
 
   /** Closes in on a searched-for spot and opens its card. */
@@ -567,9 +651,9 @@ export function MapScreen() {
       openedZoom.current = PLACE_ZOOM;
       // They asked for this spot, so its trains arriving must not zoom back out.
       framed.current = `card:${place.coordinates.join(',')}`;
-      cameraRef.current?.easeTo({center: place.coordinates, zoom: PLACE_ZOOM, duration: 600});
+      cameraRef.current?.easeTo({...focus(place.coordinates, PLACE_ZOOM), duration: 600});
     },
-    [select, stopFollowing],
+    [focus, select, stopFollowing],
   );
 
   const handlePinPress = useCallback(() => {
@@ -639,7 +723,7 @@ export function MapScreen() {
       setAnswers(current => ({...current, bus}));
       if (result?.stop) {
         stopFollowing();
-        cameraRef.current?.easeTo({...belowPanel(result.stop.coordinates, 13, angle.current.bearing), duration: 600});
+        cameraRef.current?.easeTo({...belowPanel(result.stop.coordinates, 13, angle.current.bearing, layoutRef.current), duration: 600});
       }
     },
     [stopFollowing],
@@ -661,7 +745,7 @@ export function MapScreen() {
   useEffect(() => {
     if (trainStop) {
       stopFollowing();
-      cameraRef.current?.easeTo({...belowPanel(trainStop, 13, angle.current.bearing), duration: 600});
+      cameraRef.current?.easeTo({...belowPanel(trainStop, 13, angle.current.bearing, layoutRef.current), duration: 600});
     }
   }, [stopFollowing, trainStop]);
 
@@ -682,12 +766,11 @@ export function MapScreen() {
       });
       openedZoom.current = FOCUS_ZOOM.transit;
       cameraRef.current?.easeTo({
-        center: station.coordinates,
-        zoom: FOCUS_ZOOM.transit,
+        ...focus(station.coordinates, FOCUS_ZOOM.transit),
         duration: 600,
       });
     },
-    [select, stopFollowing],
+    [focus, select, stopFollowing],
   );
 
   /** From a bus answer to the stop itself: every bus there, and how to reach it. */
@@ -705,9 +788,9 @@ export function MapScreen() {
       });
       setBusesForStop(true);
       openedZoom.current = FOCUS_ZOOM.bus;
-      cameraRef.current?.easeTo({center: stop.coordinates, zoom: FOCUS_ZOOM.bus, duration: 600});
+      cameraRef.current?.easeTo({...focus(stop.coordinates, FOCUS_ZOOM.bus), duration: 600});
     },
-    [select, stopFollowing],
+    [focus, select, stopFollowing],
   );
 
   const handleSelectAddress = useCallback(
@@ -748,16 +831,30 @@ export function MapScreen() {
         return;
       }
 
-      cameraRef.current?.easeTo({
-        center: [coordinates.longitude, coordinates.latitude],
-        zoom: recenterZoom(viewport?.zoom ?? CHICAGO_ZOOM),
-        bearing: restingBearing(angle.current.pitch),
-        duration,
-      });
-      followTimer.current = setTimeout(() => {
-        followTimer.current = null;
-        setRecenterMode('follow');
-      }, duration + 50);
+      const zoom = recenterZoom(viewport?.zoom ?? CHICAGO_ZOOM);
+      const ease = () =>
+        cameraRef.current?.easeTo({
+          center: [coordinates.longitude, coordinates.latitude],
+          zoom,
+          bearing: restingBearing(angle.current.pitch),
+          duration,
+        });
+      // A slow launch starts the ease late, so wait for the map to say it has
+      // arrived. If it never does, ease once more, then follow regardless.
+      const handOver = (checks: number) => {
+        const arrived = reportedZoom.current !== null && reportedZoom.current > zoom - ARRIVED_WITHIN;
+        if (arrived || checks >= 12) {
+          followTimer.current = null;
+          setRecenterMode('follow');
+          return;
+        }
+        if (checks === 6) {
+          ease();
+        }
+        followTimer.current = setTimeout(() => handOver(checks + 1), 250);
+      };
+      ease();
+      followTimer.current = setTimeout(() => handOver(0), duration + 50);
     },
     [cancelPendingFollow, showOutsideChicago, viewport?.zoom],
   );
@@ -967,11 +1064,11 @@ export function MapScreen() {
     const zoom = zoomToNearest(watchedStop, vehicles, closest);
     if (zoom < closest) {
       cameraRef.current?.easeTo({
-        ...(panelStop ? belowPanel(watchedStop, zoom, angle.current.bearing) : {center: watchedStop, zoom}),
+        ...(panelStop ? belowPanel(watchedStop, zoom, angle.current.bearing, layoutRef.current) : focus(watchedStop, zoom)),
         duration: 800,
       });
     }
-  }, [buses.data, panelStop, route, trains.data, watchedStop]);
+  }, [buses.data, focus, panelStop, route, trains.data, watchedStop]);
 
   const handleMapPress = useCallback(() => select(null), [select]);
   // Touching the map makes room for it, rather than losing the route.
@@ -990,6 +1087,13 @@ export function MapScreen() {
     (next: Tab) => {
       Keyboard.dismiss();
       setLayersOpen(false);
+      setListDown(false);
+      setAllEvents(false);
+      if (layoutRef.current !== 'phone') {
+        // Open beside the tabs rather than over them, so these are left behind.
+        setOpenEvent(null);
+        setReviewsOf(null);
+      }
       if (next === 'times') {
         openTimes();
       } else {
@@ -997,6 +1101,26 @@ export function MapScreen() {
       }
     },
     [openTimes],
+  );
+
+  const showEvent = useCallback(
+    (event: EventGroup) => {
+      setOpenEvent(event);
+      if (layoutRef.current === 'phone') {
+        return;
+      }
+      setReviewsOf(null);
+      setLayersOpen(false);
+      setAllEvents(false);
+      if (layoutRef.current === 'portrait') {
+        // An upright tablet has room for it only beside the list.
+        setTab('events');
+        setListDown(false);
+      }
+      stopFollowing();
+      cameraRef.current?.easeTo({...focus(event.coordinates, FOCUS_ZOOM.events), duration: 600});
+    },
+    [focus, stopFollowing],
   );
 
   const handleEventDirections = useCallback(
@@ -1011,9 +1135,9 @@ export function MapScreen() {
         event,
       });
       openedZoom.current = FOCUS_ZOOM.events;
-      cameraRef.current?.easeTo({center: event.coordinates, zoom: FOCUS_ZOOM.events, duration: 600});
+      cameraRef.current?.easeTo({...focus(event.coordinates, FOCUS_ZOOM.events), duration: 600});
     },
-    [select, stopFollowing],
+    [focus, select, stopFollowing],
   );
 
   const handleSaveDraft = useCallback(
@@ -1031,12 +1155,16 @@ export function MapScreen() {
         setReviewing(null);
       } else if (reviewsOf) {
         setReviewsOf(null);
+      } else if (filtersOpen) {
+        setFiltersOpen(false);
       } else if (openEvent) {
         setOpenEvent(null);
       } else if (guiding) {
         setGuiding(false);
       } else if (layersOpen) {
         setLayersOpen(false);
+      } else if (allEvents) {
+        setAllEvents(false);
       } else if (tab !== 'map') {
         setTab('map');
       } else if (routeSteps) {
@@ -1049,9 +1177,90 @@ export function MapScreen() {
       return true;
     });
     return () => subscription.remove();
-  }, [clearRoute, guiding, layersOpen, openEvent, reviewing, reviewsOf, routeMode, routeSteps, tab]);
+  }, [allEvents, clearRoute, filtersOpen, guiding, layersOpen, openEvent, reviewing, reviewsOf, routeMode, routeSteps, tab]);
 
-  const routeOpen = Boolean(selected && routeMode && !layersOpen && !listOpen && !guiding);
+  const nearbyTitle = `${eventDay === today && chicagoHour(Date.now()) >= 17 ? 'Tonight' : eventDayName} in Chicago`;
+  const listProps: EventListProps = {
+    events: listed,
+    total: events.length,
+    filters,
+    onFilters: setFilters,
+    onMore: () => setFiltersOpen(true),
+    days,
+    day: eventDay,
+    onDay: setPickedDay,
+    loading: dayEvents.isPending,
+    failed: dayEvents.isError,
+    onRetry: dayEvents.refetch,
+    from: userLocation,
+    // The upright Events tab always has one open, to fill the half beside the list.
+    open: openEvent ?? (layout === 'portrait' && tab === 'events' ? (listed[0] ?? null) : null),
+    onOpen: showEvent,
+  };
+  const reviewsPanel = (
+    <ReviewsPanel
+      drafts={drafts}
+      onWrite={setReviewing}
+      onDelete={removeDraft}
+      onFindPlace={() => setTab('map')}
+      inset={tablet}
+    />
+  );
+  const eventPage = (event: EventGroup) => (
+    <EventPage
+      event={event}
+      dayName={eventDayName}
+      from={userLocation}
+      draft={draftOf(`event:${event.key}`)}
+      inset={tablet}
+      onClose={layout === 'portrait' ? undefined : () => setOpenEvent(null)}
+      onDirections={handleEventDirections}
+      onWrite={setReviewing}
+    />
+  );
+  const placeReviews = reviewsOf ? (
+    <PlaceReviews
+      subject={reviewsOf}
+      draft={draftOf(reviewsOf.key)}
+      inset={tablet}
+      onWrite={setReviewing}
+      onClose={() => setReviewsOf(null)}
+    />
+  ) : null;
+  const reviewForm = reviewing ? (
+    <ReviewForm
+      subject={reviewing}
+      draft={draftOf(reviewing.key)}
+      inset={tablet}
+      onSave={handleSaveDraft}
+      onClose={() => setReviewing(null)}
+    />
+  ) : null;
+  const search = (
+    <SearchBar onSelect={handleSearchSelect} onSelectAddress={handleSelectAddress} onClear={handleSearchClear} />
+  );
+  const directions = {
+    destination: selected?.title ?? '',
+    mode: routeMode!,
+    route,
+    askedAt: routeAskedAt,
+    times: routeTimes,
+    loading: routeLoading,
+    error: routeError,
+    onRequest: requestDirections,
+    onClear: clearRoute,
+    onStart: startGuiding,
+  };
+  const cardOpen = Boolean(selected && !routeOpen && !guiding && !layersCover && !listOpen);
+  // A card on the map beside the panel, which covers the map's left side.
+  const floating = layout === 'landscape' && !guiding && Boolean(openEvent || placeReviews || cardOpen);
+  const mapButtons = tablet ? !guiding : !(selected || layersOpen || listOpen);
+  const mapEdge = tablet ? MARGIN : EDGE;
+  const aboveBar = tablet ? frame.bottom + (frame.bottom > barHeight ? SHEET_OVERLAP : 0) : barHeight;
+  // The map's own corners, measured inside the map.
+  const mapBottom = tablet
+    ? mapEdge + (frame.bottom > barHeight ? SHEET_OVERLAP : 0)
+    : mapInsets.bottom + BOTTOM_BAR_HEIGHT + EDGE;
 
   const hints: string[] = [];
   if (outsideChicago) {
@@ -1060,13 +1269,18 @@ export function MapScreen() {
 
   hints.push(...liveHints(tracked.bus, buses, 'bus', 'buses'));
   hints.push(...liveHints(tracked.rail, trains, 'train', 'trains'));
+  const hintViews = hints.map(hint => (
+    <View key={hint} style={styles.hint}>
+      <Text style={styles.hintText}>{hint}</Text>
+    </View>
+  ));
 
   return (
     <View style={styles.container}>
       {/* Observes touches without claiming them, so the map still gets every
           gesture; see handleMapTouchStart. */}
       <View
-        style={styles.map}
+        style={tablet ? [styles.mapFrame, frame] : styles.map}
         onTouchStart={handleMapTouchStart}
         onTouchMove={handleMapTouchMove}>
         {/* Remounted when the look changes: swapping the style in place drops
@@ -1082,13 +1296,10 @@ export function MapScreen() {
           // The search row spans the full width, so the compass sits below it.
           compassPosition={{
             top: mapInsets.top + EDGE + SEARCH_FIELD_HEIGHT + 2 * STACK_GAP,
-            right: EDGE,
+            right: mapEdge,
           }}
-          logoPosition={{bottom: mapInsets.bottom + BOTTOM_BAR_HEIGHT + EDGE, left: EDGE}}
-          attributionPosition={{
-            bottom: mapInsets.bottom + BOTTOM_BAR_HEIGHT + EDGE,
-            right: EDGE + LOCATE_SIZE + STACK_GAP,
-          }}>
+          logoPosition={{bottom: mapBottom, left: mapEdge}}
+          attributionPosition={{bottom: mapBottom, right: mapEdge + LOCATE_SIZE + STACK_GAP}}>
           <Camera
             ref={cameraRef}
             initialViewState={{
@@ -1212,8 +1423,8 @@ export function MapScreen() {
           />
           <EventOverlay
             visible={eventsOnMap}
-            events={events}
-            onOpen={event => (guiding ? undefined : setOpenEvent(event))}
+            events={listed}
+            onOpen={event => (guiding ? undefined : showEvent(event))}
           />
           <LandmarkOverlay
             visible={visibility.landmarks}
@@ -1248,7 +1459,41 @@ export function MapScreen() {
         </Map>
       </View>
 
-      {listOpen ? (
+      {layout === 'landscape' && !guiding ? (
+        <View style={[styles.sidePanel, {paddingTop: insets.top + EDGE, paddingBottom: insets.bottom}]}>
+          {routeOpen ? (
+            <TabletDirections {...directions} columns={false} />
+          ) : tab === 'events' ? (
+            <EventsColumn {...listProps} />
+          ) : tab === 'reviews' ? (
+            reviewsPanel
+          ) : tab === 'map' ? (
+            <>
+              {search}
+              <NearbyList {...listProps} title={nearbyTitle} onAll={() => showTab('events')} />
+            </>
+          ) : null}
+        </View>
+      ) : null}
+
+      {listHeight > 0 ? (
+        <Sheet height={listHeight} bottom={barHeight} down={listDown} onDown={setListDown}>
+          {tab === 'events' ? (
+            <View style={styles.halves}>
+              <View style={styles.half}>
+                <EventsColumn {...listProps} />
+              </View>
+              <View style={[styles.half, styles.besideList]}>{listProps.open ? eventPage(listProps.open) : null}</View>
+            </View>
+          ) : tab === 'reviews' ? (
+            <View style={styles.sheetRoom}>{reviewsPanel}</View>
+          ) : (
+            <NearbyGrid {...listProps} title={nearbyTitle} onAll={() => setAllEvents(true)} />
+          )}
+        </Sheet>
+      ) : null}
+
+      {listOpen && !tablet ? (
         <View
           style={[
             styles.listWrapper,
@@ -1271,21 +1516,21 @@ export function MapScreen() {
               failed={dayEvents.isError}
               onRetry={dayEvents.refetch}
               from={userLocation}
-              onOpen={setOpenEvent}
+              onOpen={showEvent}
             />
           ) : (
-            <ReviewsPanel
-              drafts={drafts}
-              onWrite={setReviewing}
-              onDelete={removeDraft}
-              onFindPlace={() => setTab('map')}
-            />
+            reviewsPanel
           )}
         </View>
       ) : null}
 
       <View
-        style={[styles.topWrapper, {top: insets.top + EDGE}]}
+        style={[
+          styles.topWrapper,
+          {top: insets.top + EDGE},
+          layout === 'portrait' && styles.topPortrait,
+          layout === 'landscape' && styles.topLandscape,
+        ]}
         pointerEvents="box-none">
         {/* Takes the search bar's place: at the top, the keyboard never covers it. */}
         <TimesPanel
@@ -1300,50 +1545,43 @@ export function MapScreen() {
           onShowStation={handleShowStation}
           onTrainAnswer={handleTrainAnswer}
         />
-        {routeOpen ? (
+        {routeOpen && !tablet ? (
           <RouteEnds
             destination={selected!.title}
             onBack={routeSteps ? () => setRouteSteps(false) : clearRoute}
           />
         ) : null}
-        {timesOpen || routeOpen || guiding ? null : (
+        {timesOpen || routeOpen || guiding || layout === 'landscape' ? null : (
           <View style={styles.searchRow} pointerEvents="box-none">
-            <View style={styles.search}>
-              <SearchBar
-                onSelect={handleSearchSelect}
-                onSelectAddress={handleSelectAddress}
-                onClear={handleSearchClear}
-              />
-            </View>
-            <LayersButton open={layersOpen} onPress={toggleLayers} />
+            <View style={styles.search}>{search}</View>
+            {tablet ? null : <LayersButton open={layersOpen} onPress={toggleLayers} />}
           </View>
         )}
-        {listOpen || guiding ? null : hints.map(hint => (
-          <View key={hint} style={styles.hint}>
-            <Text style={styles.hintText}>{hint}</Text>
-          </View>
-        ))}
+        {layout === 'landscape' || listOpen || guiding ? null : hintViews}
       </View>
 
       {/* Bottom-left: credits for the overlay data, which differ per layer and
           come from the layer index. Hidden behind the card, like the locate
           button, so nothing sits under an open card. */}
-      {selected || layersOpen || listOpen ? null : (
+      {mapButtons && !floating ? (
         <View
-          style={[styles.attributionWrapper, {bottom: barHeight + EDGE + LOGO_HEIGHT + 4}]}
+          style={[
+            styles.attributionWrapper,
+            {bottom: aboveBar + mapEdge + LOGO_HEIGHT + 4, left: frame.left + mapEdge},
+          ]}
           pointerEvents="box-none">
           <LayerAttribution
             visibility={visibility}
             eventsCredit={eventsOnMap ? eventsCredit(events) : null}
           />
         </View>
-      )}
+      ) : null}
 
       {/* Bottom-right, beside the basemap's own attribution button, and hidden
           behind the card while one is open so the two never overlap. */}
-      {selected || layersOpen || listOpen ? null : (
+      {mapButtons ? (
         <View
-          style={[styles.locateWrapper, {bottom: barHeight + EDGE}]}
+          style={[styles.locateWrapper, {bottom: aboveBar + mapEdge, right: mapEdge}]}
           pointerEvents="box-none">
           <LocateButton
             mode={recenterMode}
@@ -1351,13 +1589,33 @@ export function MapScreen() {
             onModeChange={handleRecenterModeChange}
           />
         </View>
-      )}
+      ) : null}
 
-      {selected && !routeOpen && !guiding && !layersOpen && !listOpen ? (
+      {tablet && !guiding ? (
+        <View style={[styles.layersButton, {top: insets.top + EDGE}]}>
+          <LayersButton open={layersOpen} onPress={toggleLayers} />
+        </View>
+      ) : null}
+
+      {layout === 'landscape' && !guiding ? (
         <View
-          style={[styles.cardWrapper, {paddingBottom: barHeight + 14}]}
+          style={[styles.sideHints, {top: insets.top + EDGE, left: frame.left + (floating ? FLOAT_ROOM : MARGIN)}]}
+          pointerEvents="none">
+          {hintViews}
+        </View>
+      ) : null}
+
+      {selected && cardOpen && !(floating && (openEvent || placeReviews)) ? (
+        <View
+          style={[
+            styles.cardWrapper,
+            layout === 'phone' && {paddingBottom: barHeight + 14},
+            layout === 'portrait' && [styles.cardPortrait, {bottom: barHeight + MARGIN}],
+            layout === 'landscape' && [styles.float, {top: insets.top + EDGE}],
+          ]}
           onLayout={event => {
-            cardHeight.current = event.nativeEvent.layout.height;
+            // On a tablet it stands clear of a route, which never needs its height.
+            cardHeight.current = tablet ? 0 : event.nativeEvent.layout.height;
           }}
           pointerEvents="box-none">
           <FeatureCard
@@ -1379,11 +1637,18 @@ export function MapScreen() {
         </View>
       ) : null}
 
+      {floating && (placeReviews || openEvent) ? (
+        <View style={[styles.float, styles.floatCard, {top: insets.top + EDGE, bottom: insets.bottom + MARGIN}]}>
+          {placeReviews ?? eventPage(openEvent!)}
+        </View>
+      ) : null}
+
       {layersOpen ? (
         <View
           style={[
             styles.layersWrapper,
             {bottom: barHeight, top: insets.top + EDGE + SEARCH_FIELD_HEIGHT + 2 * STACK_GAP},
+            tablet && styles.layersFloat,
           ]}
           pointerEvents="box-none">
           <LayersPanel
@@ -1392,11 +1657,12 @@ export function MapScreen() {
             tilted={tilted}
             onToggleTilt={toggleTilt}
             onClose={toggleLayers}
+            floating={tablet}
           />
         </View>
       ) : null}
 
-      {guiding ? null : <BottomBar tab={tab} onTab={showTab} />}
+      {guiding ? null : <BottomBar tab={tab} onTab={showTab} layout={layout} />}
 
       {guiding && route && selected?.coordinates ? (
         <GuideScreen
@@ -1406,6 +1672,7 @@ export function MapScreen() {
           to={selected.coordinates}
           event={selected.event}
           stations={stations}
+          layout={layout}
           cameraRef={cameraRef}
           angle={angle}
           view={guideView}
@@ -1418,58 +1685,66 @@ export function MapScreen() {
         />
       ) : null}
 
-      {routeOpen ? (
-          <DirectionsSheet
-            destination={selected!.title}
-            mode={routeMode!}
-            route={route}
-            askedAt={routeAskedAt}
-            times={routeTimes}
-            loading={routeLoading}
-            error={routeError}
-            steps={routeSteps}
-            onSteps={setRouteSteps}
-            down={routeDown}
-            onDown={setRouteDown}
-            maxHeight={screen.height * (routeSteps ? 0.78 : 0.62)}
-            onRequest={requestDirections}
-            onClear={clearRoute}
-            onStart={startGuiding}
-            onHeight={height => {
-              cardHeight.current = height;
-            }}
-          />
+      {routeHeight > 0 ? (
+        <Sheet height={routeHeight} bottom={0} down={routeDown} onDown={setRouteDown}>
+          <View style={[styles.fill, {paddingBottom: insets.bottom}]}>
+            <TabletDirections {...directions} columns />
+          </View>
+        </Sheet>
       ) : null}
 
-      {openEvent ? (
-        <EventPage
-          event={openEvent}
-          dayName={eventDayName}
-          from={userLocation}
-          draft={draftOf(`event:${openEvent.key}`)}
-          onClose={() => setOpenEvent(null)}
-          onDirections={handleEventDirections}
-          onWrite={setReviewing}
+      {routeOpen && !tablet ? (
+        <DirectionsSheet
+          {...directions}
+          steps={routeSteps}
+          onSteps={setRouteSteps}
+          down={routeDown}
+          onDown={setRouteDown}
+          maxHeight={screen.height * (routeSteps ? 0.78 : 0.62)}
+          onHeight={height => {
+            cardHeight.current = height;
+          }}
         />
       ) : null}
 
-      {reviewsOf ? (
-        <PlaceReviews
-          subject={reviewsOf}
-          draft={draftOf(reviewsOf.key)}
-          onWrite={setReviewing}
-          onClose={() => setReviewsOf(null)}
+      {allEvents && layout === 'portrait' ? (
+        <View style={[styles.all, {paddingTop: insets.top + EDGE, bottom: barHeight}]}>
+          <AllEvents {...listProps} title={nearbyTitle} onBack={() => setAllEvents(false)} />
+        </View>
+      ) : null}
+
+      {openEvent && !tablet ? eventPage(openEvent) : null}
+
+      {placeReviews && !floating ? (
+        tablet ? (
+          <Dialog width={560} height={620} closeLabel="Close reviews" onClose={() => setReviewsOf(null)}>
+            {placeReviews}
+          </Dialog>
+        ) : (
+          placeReviews
+        )
+      ) : null}
+
+      {filtersOpen && tablet ? (
+        <FiltersPanel
+          filters={filters}
+          onFilters={setFilters}
+          days={days}
+          day={eventDay}
+          onDay={setPickedDay}
+          located={userLocation !== null}
+          count={listed.length}
+          onClose={() => setFiltersOpen(false)}
         />
       ) : null}
 
-      {reviewing ? (
-        <ReviewForm
-          subject={reviewing}
-          draft={draftOf(reviewing.key)}
-          onSave={handleSaveDraft}
-          onClose={() => setReviewing(null)}
-        />
-      ) : null}
+      {reviewForm && tablet ? (
+        <Dialog width={560} height={680} closeLabel="Close review" onClose={() => setReviewing(null)}>
+          {reviewForm}
+        </Dialog>
+      ) : (
+        reviewForm
+      )}
     </View>
   );
 }
@@ -1512,15 +1787,13 @@ const restingPitch = () => (settingsStorage.getBoolean(TILT_STORAGE_KEY) ? TILT.
 /** Which way is up when nothing else decides: north, or the 3D view's turn. */
 const restingBearing = (pitch: number) => (isTilted(pitch) ? TILT.bearing : 0);
 
+/** How near its zoom counts as there: a tilted map reports a little less than it was asked for. */
+const ARRIVED_WITHIN = 1.5;
+
 /** A camera that puts a stop below the times panel, not underneath it. */
-function belowPanel([lng, lat]: readonly [number, number], zoom: number, bearing: number) {
-  const up = 150 * degreesPerPoint(zoom);
-  const turn = (bearing * Math.PI) / 180;
-  const center: [number, number] = [
-    lng + up * Math.sin(turn),
-    lat + up * Math.cos(turn) * Math.cos((lat * Math.PI) / 180),
-  ];
-  return {center, zoom};
+function belowPanel(stop: readonly [number, number], zoom: number, bearing: number, layout: Layout) {
+  // A tablet on its side has the panel beside the map.
+  return {center: pointBeside(stop, {up: layout === 'landscape' ? 0 : 150}, zoom, bearing), zoom};
 }
 
 /** One line on what the moving markers are, or why there are none. */
@@ -1570,6 +1843,33 @@ const createStyles = (theme: Theme) =>
   StyleSheet.create({
     container: {flex: 1},
     map: {flex: 1},
+    fill: {flex: 1},
+    mapFrame: {position: 'absolute', top: 0, right: 0},
+    sidePanel: {
+      position: 'absolute',
+      left: RAIL,
+      top: 0,
+      bottom: 0,
+      width: PANEL,
+      paddingHorizontal: 18,
+      gap: 20,
+      backgroundColor: theme.surface,
+      borderRightWidth: 2.5,
+      borderRightColor: theme.ink,
+    },
+    halves: {flex: 1, flexDirection: 'row', gap: 26, paddingHorizontal: MARGIN},
+    half: {flex: 1},
+    sheetRoom: {flex: 1, paddingHorizontal: MARGIN},
+    besideList: {marginTop: 4, marginBottom: 20, ...inked(theme, 5), borderRadius: 28},
+    topPortrait: {left: MARGIN, right: undefined, width: 460},
+    topLandscape: {left: RAIL + 14, right: undefined, width: PANEL - 28},
+    layersButton: {position: 'absolute', right: MARGIN},
+    layersFloat: {left: undefined, right: MARGIN, width: 356, justifyContent: 'flex-start'},
+    sideHints: {position: 'absolute', right: MARGIN + 60, alignItems: 'flex-start', gap: STACK_GAP},
+    cardPortrait: {left: MARGIN, right: undefined, width: 440},
+    float: {left: RAIL + PANEL + 16, right: undefined, bottom: undefined, width: FLOAT},
+    floatCard: {position: 'absolute', ...inked(theme, 5), borderRadius: 28},
+    all: {position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: theme.surface},
     topWrapper: {
       position: 'absolute',
       left: EDGE,

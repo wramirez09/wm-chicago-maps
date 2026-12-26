@@ -20,10 +20,11 @@ type Props = {
   draft: ReviewDraft | undefined;
   onSave: (draft: ReviewDraft) => void;
   onClose: () => void;
+  inset?: boolean;
 };
 
 /** Writes a review, or picks a saved one up again. */
-export function ReviewForm({subject, draft, onSave, onClose}: Props) {
+export function ReviewForm({subject, draft, onSave, onClose, inset}: Props) {
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   const [rating, setRating] = useState<Rating | null>(draft?.rating ?? null);
@@ -43,10 +44,11 @@ export function ReviewForm({subject, draft, onSave, onClose}: Props) {
       title={subject.title}
       closeLabel="Close review"
       onClose={onClose}
+      inset={inset}
       footer={
         <>
           <Text style={styles.note}>
-            Posting isn’t open yet. Your review is saved on this phone, and only you can see it.
+            Posting isn’t open yet. Your review is saved on this device, and only you can see it.
           </Text>
           <InkButton
             main

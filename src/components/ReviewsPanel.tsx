@@ -11,28 +11,30 @@ type Props = {
   onWrite: (subject: ReviewSubject) => void;
   onDelete: (key: string) => void;
   onFindPlace: () => void;
+  /** Inside a tablet's panel or sheet, which has its own edges. */
+  inset?: boolean;
 };
 
 /** Reviews: none are posted anywhere yet, so this is the ones being written. */
-export function ReviewsPanel({drafts, onWrite, onDelete, onFindPlace}: Props) {
+export function ReviewsPanel({drafts, onWrite, onDelete, onFindPlace, inset}: Props) {
   const styles = useThemedStyles(createStyles);
   return (
-    <View style={styles.panel}>
-      <ScrollView contentContainerStyle={styles.content}>
+    <View style={inset ? styles.inset : styles.panel}>
+      <ScrollView contentContainerStyle={[styles.content, inset && styles.contentInset]}>
         <Text style={styles.title} accessibilityRole="header">
           Reviews
         </Text>
         <View style={styles.empty}>
           <Text style={styles.heading}>No reviews yet</Text>
           <Text style={styles.text}>
-            Posting isn’t open yet, but you can write a review now and keep it on this phone. Find a
+            Posting isn’t open yet, but you can write a review now and keep it on this device. Find a
             place and tap See reviews, or open an event that has started.
           </Text>
           <InkButton main text="Find a place" onPress={onFindPlace} />
         </View>
         {drafts.length > 0 ? (
           <Text style={styles.heading} accessibilityRole="header">
-            Your drafts, only on this phone
+            Your drafts, only on this device
           </Text>
         ) : null}
         {drafts.map(draft => (
@@ -75,7 +77,9 @@ const createStyles = (theme: Theme) =>
       borderTopRightRadius: 26,
       overflow: 'hidden',
     },
+    inset: {flex: 1},
     content: {padding: 14, gap: 14},
+    contentInset: {paddingHorizontal: 0},
     title: {...ROUNDED, fontSize: 22, fontWeight: '800', color: theme.text},
     empty: {gap: 10, padding: 14, borderRadius: 18, backgroundColor: theme.fill},
     heading: {...ROUNDED, fontSize: 16, fontWeight: '800', color: theme.text},

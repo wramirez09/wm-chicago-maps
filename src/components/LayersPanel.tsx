@@ -26,15 +26,17 @@ type Props = {
   tilted: boolean;
   onToggleTilt: () => void;
   onClose: () => void;
+  /** A card under its button on a tablet, not a sheet above the bottom bar. */
+  floating?: boolean;
 };
 
 /** How the map looks and what it shows, in one panel above the bottom bar. */
-export function LayersPanel({visibility, onToggle, tilted, onToggleTilt, onClose}: Props) {
+export function LayersPanel({visibility, onToggle, tilted, onToggleTilt, onClose, floating}: Props) {
   const styles = useThemedStyles(createStyles);
   const night = useTheme().name === 'night';
   const toggleTheme = useToggleTheme();
   return (
-    <View style={styles.panel}>
+    <View style={[styles.panel, floating && styles.floating]}>
       <View style={styles.header}>
         <Text style={styles.title} accessibilityRole="header">
           Map layers
@@ -168,6 +170,7 @@ const createStyles = (theme: Theme) =>
       borderTopRightRadius: 26,
       paddingTop: 14,
     },
+    floating: {...inked(theme, 5), borderRadius: 26, paddingBottom: 8},
     header: {
       flexDirection: 'row',
       alignItems: 'center',

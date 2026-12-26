@@ -1,5 +1,6 @@
 module.exports = {
   preset: '@react-native/jest-preset',
+  setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   // Vendored backend contract; see metro.config.js for why it is not a package.
   moduleNameMapper: {
     '^@wm/shared$': '<rootDir>/src/api/schema/index.ts',

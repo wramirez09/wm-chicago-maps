@@ -12,16 +12,18 @@ type Props = {
   draft: ReviewDraft | undefined;
   onWrite: (subject: ReviewSubject) => void;
   onClose: () => void;
+  inset?: boolean;
 };
 
 /** What people say about one place. Nothing can be posted yet, so only a draft shows. */
-export function PlaceReviews({subject, draft, onWrite, onClose}: Props) {
+export function PlaceReviews({subject, draft, onWrite, onClose, inset}: Props) {
   const styles = useThemedStyles(createStyles);
   return (
     <Page
       title="Reviews"
       closeLabel="Close reviews"
       onClose={onClose}
+      inset={inset}
       footer={
         <InkButton
           main
@@ -36,7 +38,7 @@ export function PlaceReviews({subject, draft, onWrite, onClose}: Props) {
       <View style={styles.box}>
         <Text style={styles.heading}>No reviews yet</Text>
         <Text style={styles.text}>
-          Posting isn’t open yet, but you can write a review now and keep it on this phone.
+          Posting isn’t open yet, but you can write a review now and keep it on this device.
         </Text>
       </View>
       {draft ? (

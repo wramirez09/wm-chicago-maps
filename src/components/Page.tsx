@@ -7,26 +7,33 @@ import {ROUNDED, type Theme, useThemedStyles} from '../config/theme';
 type Props = {
   title: string;
   closeLabel: string;
-  onClose: () => void;
+  /** Left out where it has nothing to close back to. */
+  onClose?: () => void;
+  /** In a card on a tablet, whose edges and rounding are the card's own. */
+  inset?: boolean;
   /** Stays at the bottom while the rest scrolls. */
   footer: React.ReactNode;
   children: React.ReactNode;
 };
 
-/** A full screen over the map and the bottom bar. */
-export function Page({title, closeLabel, onClose, footer, children}: Props) {
+/** A full screen over the map and the bottom bar, or the inside of a card on a tablet. */
+export function Page({title, closeLabel, onClose, inset, footer, children}: Props) {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.page, {paddingTop: insets.top}]} accessibilityViewIsModal>
+    <View style={[styles.page, inset ? styles.inset : {paddingTop: insets.top}]} accessibilityViewIsModal={!inset}>
       <View style={styles.header}>
-        <Pressable
-          onPress={onClose}
-          style={styles.close}
-          accessibilityRole="button"
-          accessibilityLabel={closeLabel}>
-          <Text style={styles.closeText}>✕</Text>
-        </Pressable>
+        {onClose ? (
+          <Pressable
+            onPress={onClose}
+            style={styles.close}
+            accessibilityRole="button"
+            accessibilityLabel={closeLabel}>
+            <Text style={styles.closeText}>✕</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.close} />
+        )}
         <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
           {title}
         </Text>
@@ -38,7 +45,7 @@ export function Page({title, closeLabel, onClose, footer, children}: Props) {
         keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>
-      <View style={[styles.footer, {paddingBottom: insets.bottom + 10}]}>{footer}</View>
+      <View style={[styles.footer, {paddingBottom: insets.bottom + 10}, inset && styles.footerInset]}>{footer}</View>
     </View>
   );
 }
@@ -46,6 +53,8 @@ export function Page({title, closeLabel, onClose, footer, children}: Props) {
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     page: {...StyleSheet.absoluteFill, backgroundColor: theme.surface},
+    inset: {paddingTop: 6, borderRadius: 25},
+    footerInset: {paddingBottom: 16, borderBottomLeftRadius: 25, borderBottomRightRadius: 25},
     header: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8},
     close: {width: 44, height: 44, alignItems: 'center', justifyContent: 'center'},
     closeText: {...ROUNDED, fontSize: 20, fontWeight: '800', color: theme.text},

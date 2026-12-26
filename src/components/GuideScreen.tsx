@@ -1,6 +1,6 @@
 import type {CameraRef} from '@maplibre/maplibre-react-native';
 import React, {type RefObject, useCallback, useEffect, useRef, useState} from 'react';
-import {AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View} from 'react-native';
+import {AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import type {RouteData, RouteMode} from '../api/route';
@@ -9,12 +9,14 @@ import {type EventGroup, exactClock} from '../lib/events';
 import {formatDistance, formatDuration} from '../lib/format';
 import type {View as GuideStep} from '../lib/guidance';
 import {pointAt} from '../lib/routeLine';
+import {GUIDE_COLUMN, type Layout, MARGIN} from '../lib/layout';
 import type {Station} from '../lib/stations';
 import {TILT, zoomForPitch} from '../lib/tilt';
-import {degreesPerPoint} from '../lib/tracking';
+import {pointBeside} from '../lib/tracking';
 import {useGuidance} from '../lib/useGuidance';
 import {bannerOf, GuideBanner, minutes} from './GuideBanner';
 import {GuidePanel} from './GuidePanel';
+import {TurnList} from './TurnList';
 
 /** Following along, showing all of the route, or wherever the user moved it. */
 export type GuideView = 'follow' | 'route' | 'free';
@@ -27,6 +29,7 @@ type Props = {
   /** Set when the trip began from an event. */
   event?: EventGroup;
   stations: readonly Station[];
+  layout?: Layout;
   cameraRef: RefObject<CameraRef | null>;
   /** How the map leans and turns now. */
   angle: RefObject<{pitch: number; bearing: number}>;
@@ -48,12 +51,13 @@ const BAR = 110;
 
 /** Turn by turn, over the map, until the trip ends or is ended. */
 export function GuideScreen(props: Props) {
-  const {route, mode, destination, to, event, stations, cameraRef, angle, view: mapView, onView, onWholeRoute, onRoute, onFacing, onEnd, onDone} = props;
+  const {route, mode, destination, to, event, stations, layout = 'phone', cameraRef, angle, view: mapView, onView, onWholeRoute, onRoute, onFacing, onEnd, onDone} = props;
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const {guide, heading, facing, view, at, now, notice, onBoard, onAlight, onNewTrip} = useGuidance({route, mode, destination, to, onRoute});
   const banner = bannerOf(view, now);
   const [sheet, setSheet] = useState(0);
+  const side = layout === 'landscape';
 
   // A screen reader hears each new move once, not every change of distance.
   const move = view.stage === 'move' ? (banner.small ?? banner.big) : `${view.stage === 'board' ? '' : banner.big}. ${banner.small ?? ''}`;
@@ -82,18 +86,18 @@ export function GuideScreen(props: Props) {
     landsAt.current = Date.now() + (flat ? duration : 0);
     const kind = view.stage === 'ride' ? 'ride' : view.stage === 'move' && view.drive ? 'drive' : 'walk';
     const zoom = ZOOM[kind];
-    const [lng, lat] = at ?? pointAt(guide.line, view.along);
-    const up = (AHEAD - Math.max(0, sheet - BAR) * 0.7) * degreesPerPoint(zoom);
-    const turn = (heading * Math.PI) / 180;
+    const up = AHEAD - Math.max(0, sheet - BAR) * 0.7;
+    // In the middle of the map that shows, not under the column beside it.
+    const right = side ? -(GUIDE_COLUMN + MARGIN) / 2 : 0;
     cameraRef.current?.easeTo({
-      center: [lng + up * Math.sin(turn), lat + up * Math.cos(turn) * Math.cos((lat * Math.PI) / 180)],
+      center: pointBeside(at ?? pointAt(guide.line, view.along), {right, up}, zoom, heading),
       zoom: zoomForPitch(zoom, angle.current.pitch, TILT.pitch, Platform.OS),
       bearing: heading,
       pitch: TILT.pitch,
       duration,
       easing: flat ? 'ease' : 'linear',
     });
-  }, [angle, at, cameraRef, guide, heading, sheet, view]);
+  }, [angle, at, cameraRef, guide, heading, sheet, side, view]);
   const followRef = useRef(follow);
   followRef.current = follow;
   useEffect(() => {
@@ -111,50 +115,83 @@ export function GuideScreen(props: Props) {
     }
   };
 
+  const viewButton =
+    view.stage === 'arrived' ? null : (
+      <Pressable
+        onPress={toggleView}
+        style={[styles.viewButton, mapView !== 'follow' && styles.followButton]}
+        accessibilityRole="button"
+        accessibilityLabel={mapView === 'follow' ? 'See the whole route' : 'Follow me'}>
+        {mapView === 'follow' ? <RouteIcon /> : <Text style={styles.followText}>Follow me</Text>}
+      </Pressable>
+    );
+  const panel = (
+    <GuidePanel
+      view={view}
+      now={now}
+      destination={destination}
+      event={event}
+      stations={stations}
+      onBoard={onBoard}
+      onAlight={onAlight}
+      onNewTrip={onNewTrip}
+      onDone={onDone}
+    />
+  );
+  const bar =
+    view.stage === 'arrived' ? null : (
+      <View style={styles.bar}>
+        <View style={styles.barWords}>
+          <Text style={styles.arrive} accessibilityLabel={`Get there ${exactClock(view.arrive)}`}>
+            {exactClock(view.arrive)}
+          </Text>
+          <Text style={styles.left} numberOfLines={2}>
+            {leftLine(view)}
+          </Text>
+        </View>
+        <Pressable onPress={onEnd} style={styles.end} accessibilityRole="button" accessibilityLabel="End">
+          <Text style={styles.endText}>End</Text>
+        </Pressable>
+      </View>
+    );
+  const edge = Math.max(insets.bottom, MARGIN);
+
+  if (side) {
+    return (
+      <View style={styles.fill} pointerEvents="box-none">
+        <View style={[styles.column, {top: insets.top + 8, bottom: edge}]} pointerEvents="box-none">
+          <GuideBanner view={view} banner={banner} notice={notice} />
+          {view.stage !== 'move' ? (
+            <View style={styles.card}>{panel}</View>
+          ) : view.rest.length > 0 ? (
+            <View style={[styles.card, styles.ahead]}>
+              <Text style={styles.aheadTitle}>After that</Text>
+              <ScrollView style={styles.scroll}>
+                <TurnList steps={view.rest} />
+              </ScrollView>
+            </View>
+          ) : null}
+          <View style={styles.space} pointerEvents="none" />
+          {bar ? <View style={styles.card}>{bar}</View> : null}
+        </View>
+        <View style={[styles.corner, {bottom: edge}]}>{viewButton}</View>
+      </View>
+    );
+  }
+
+  const wide = layout === 'portrait';
   return (
     <View style={styles.fill} pointerEvents="box-none">
-      <View style={[styles.top, {top: insets.top + 8}]} pointerEvents="none">
+      <View style={[styles.top, wide && styles.topWide, {top: insets.top + 8}]} pointerEvents="none">
         <GuideBanner view={view} banner={banner} notice={notice} />
       </View>
-      <View style={styles.bottom} pointerEvents="box-none">
-        {view.stage === 'arrived' ? null : (
-          <Pressable
-            onPress={toggleView}
-            style={[styles.viewButton, mapView !== 'follow' && styles.followButton]}
-            accessibilityRole="button"
-            accessibilityLabel={mapView === 'follow' ? 'See the whole route' : 'Follow me'}>
-            {mapView === 'follow' ? <RouteIcon /> : <Text style={styles.followText}>Follow me</Text>}
-          </Pressable>
-        )}
+      <View style={[styles.bottom, wide && styles.bottomWide, wide && {bottom: edge}]} pointerEvents="box-none">
+        {viewButton}
         <View
-          style={[styles.sheet, {paddingBottom: Math.max(insets.bottom, 12)}]}
+          style={wide ? styles.card : [styles.sheet, {paddingBottom: Math.max(insets.bottom, 12)}]}
           onLayout={({nativeEvent}) => setSheet(nativeEvent.layout.height)}>
-          <GuidePanel
-            view={view}
-            now={now}
-            destination={destination}
-            event={event}
-            stations={stations}
-            onBoard={onBoard}
-            onAlight={onAlight}
-            onNewTrip={onNewTrip}
-            onDone={onDone}
-          />
-          {view.stage === 'arrived' ? null : (
-            <View style={styles.bar}>
-              <View style={styles.barWords}>
-                <Text style={styles.arrive} accessibilityLabel={`Get there ${exactClock(view.arrive)}`}>
-                  {exactClock(view.arrive)}
-                </Text>
-                <Text style={styles.left} numberOfLines={2}>
-                  {leftLine(view)}
-                </Text>
-              </View>
-              <Pressable onPress={onEnd} style={styles.end} accessibilityRole="button" accessibilityLabel="End">
-                <Text style={styles.endText}>End</Text>
-              </Pressable>
-            </View>
-          )}
+          {panel}
+          {bar}
         </View>
       </View>
     </View>
@@ -196,6 +233,15 @@ const createStyles = (theme: Theme) =>
     fill: {...StyleSheet.absoluteFill},
     top: {position: 'absolute', left: 12, right: 12},
     bottom: {position: 'absolute', left: 0, right: 0, bottom: 0},
+    topWide: {left: MARGIN, right: MARGIN},
+    bottomWide: {left: MARGIN, right: MARGIN},
+    column: {position: 'absolute', left: MARGIN, width: GUIDE_COLUMN, gap: 18},
+    card: {...inked(theme, 5), borderRadius: 28, paddingBottom: 14},
+    ahead: {flexShrink: 1, paddingTop: 14, paddingHorizontal: 16},
+    aheadTitle: {...ROUNDED, fontSize: 16, lineHeight: 22, fontWeight: '800', color: theme.text, paddingBottom: 4},
+    scroll: {flexGrow: 0},
+    space: {flex: 1},
+    corner: {position: 'absolute', right: MARGIN - 12},
     viewButton: {
       alignSelf: 'flex-end',
       minWidth: 50,

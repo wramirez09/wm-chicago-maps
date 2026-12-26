@@ -15,13 +15,15 @@ type Props = {
   dayName: string;
   from: Coordinates | null;
   draft: ReviewDraft | undefined;
-  onClose: () => void;
+  onClose?: () => void;
+  /** Beside the list on a tablet, rather than over everything. */
+  inset?: boolean;
   onDirections: (event: EventGroup) => void;
   onWrite: (subject: ReviewSubject) => void;
 };
 
 /** Everything the listing says about one event. */
-export function EventPage({event, dayName, from, draft, onClose, onDirections, onWrite}: Props) {
+export function EventPage({event, dayName, from, draft, onClose, inset, onDirections, onWrite}: Props) {
   const styles = useThemedStyles(createStyles);
   const when = event.ongoing ? whenLabel(event) : `${dayName}, ${whenLabel(event)}`;
   const {url} = event;
@@ -31,6 +33,7 @@ export function EventPage({event, dayName, from, draft, onClose, onDirections, o
       title="Event"
       closeLabel="Close event"
       onClose={onClose}
+      inset={inset}
       footer={
         <View style={styles.actions}>
           <InkButton main grow text="Directions" onPress={() => onDirections(event)} />

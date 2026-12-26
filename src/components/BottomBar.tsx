@@ -4,6 +4,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {PinIcon, SpeechIcon, TicketIcon} from './tabIcons';
 import {MAP_IMAGES} from '../config/map';
+import {type Layout, RAIL} from '../lib/layout';
 import {HIGHLIGHT, ON_HIGHLIGHT, ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
 
 /** Without the phone's own bottom inset, which the bar adds underneath. */
@@ -11,7 +12,7 @@ export const BOTTOM_BAR_HEIGHT = 62;
 
 export type Tab = 'map' | 'times' | 'events' | 'reviews';
 
-type Props = {tab: Tab; onTab: (tab: Tab) => void};
+type Props = {tab: Tab; onTab: (tab: Tab) => void; layout?: Layout};
 
 const TABS: {tab: Tab; text: string; label: string; icon: (color: string) => React.ReactNode}[] = [
   {tab: 'map', text: 'Map', label: 'Map', icon: color => <PinIcon color={color} />},
@@ -27,20 +28,33 @@ const TABS: {tab: Tab; text: string; label: string; icon: (color: string) => Rea
 
 const busIcon = {width: 20, height: 20};
 
-/** The app's main places to be, along the bottom where a thumb reaches. */
-export function BottomBar({tab: current, onTab}: Props) {
+/**
+ * The app's main places to be: along the bottom where a thumb reaches, or down
+ * the side of a tablet on its side.
+ */
+export function BottomBar({tab: current, onTab, layout = 'phone'}: Props) {
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const rail = layout === 'landscape';
   return (
-    <View style={[styles.bar, {paddingBottom: insets.bottom, height: BOTTOM_BAR_HEIGHT + insets.bottom}]}>
+    <View
+      style={
+        rail
+          ? [styles.rail, {paddingTop: insets.top + 20}]
+          : [
+              styles.bar,
+              layout === 'portrait' && styles.centered,
+              {paddingBottom: insets.bottom, height: BOTTOM_BAR_HEIGHT + insets.bottom},
+            ]
+      }>
       {TABS.map(({tab, text, label, icon}) => {
         const active = tab === current;
         return (
           <Pressable
             key={tab}
             onPress={() => onTab(tab)}
-            style={styles.tab}
+            style={rail ? styles.railTab : styles.tab}
             accessibilityRole="tab"
             accessibilityLabel={label}
             accessibilityState={{selected: active}}>
@@ -68,6 +82,20 @@ const createStyles = (theme: Theme) =>
       borderTopWidth: 2.5,
       borderTopColor: theme.ink,
     },
+    centered: {paddingHorizontal: 130},
+    rail: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      bottom: 0,
+      width: RAIL,
+      alignItems: 'center',
+      gap: 18,
+      backgroundColor: theme.surface,
+      borderRightWidth: 2.5,
+      borderRightColor: theme.ink,
+    },
+    railTab: {width: 84, minHeight: 60, alignItems: 'center', justifyContent: 'center', gap: 3},
     tab: {flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2},
     pill: {
       width: 60,

@@ -80,6 +80,21 @@ const CLEAR_POINTS = 140;
 /** Degrees of longitude in one point of screen at a zoom level. */
 export const degreesPerPoint = (zoom: number) => 360 / (512 * 2 ** zoom);
 
+/** The place this many points right of and above another on screen, on a map turned this far. */
+export function pointBeside(
+  [lng, lat]: readonly [number, number],
+  {right = 0, up = 0}: {right?: number; up?: number},
+  zoom: number,
+  bearing = 0,
+): [number, number] {
+  const turn = (bearing * Math.PI) / 180;
+  const size = degreesPerPoint(zoom);
+  return [
+    lng + size * (up * Math.sin(turn) + right * Math.cos(turn)),
+    lat + size * (up * Math.cos(turn) - right * Math.sin(turn)) * Math.cos((lat * Math.PI) / 180),
+  ];
+}
+
 /** Never so far out that single vehicles stop meaning anything. */
 const WIDEST_ZOOM = 11;
 

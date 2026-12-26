@@ -25,7 +25,6 @@ const FILTERS = ['All', 'Free'] as const;
 /** What's on, one day at a time. */
 export function EventsPanel({days, day, onDay, events, loading, failed, onRetry, from, onOpen}: Props) {
   const styles = useThemedStyles(createStyles);
-  const theme = useTheme();
   const [filter, setFilter] = useState<string>('All');
   const shown = useMemo(
     () => (filter === 'Free' ? events.filter(event => event.free) : events),
@@ -67,37 +66,59 @@ export function EventsPanel({days, day, onDay, events, loading, failed, onRetry,
         keyboardShouldPersistTaps="handled"
         renderItem={({item}) => <EventRow event={item} from={from} onPress={onOpen} />}
         ListEmptyComponent={
-          loading ? (
-            <ActivityIndicator color={theme.muted} />
-          ) : failed ? (
-            <View style={styles.empty}>
-              <Text style={styles.note}>Events could not be loaded.</Text>
-              <InkButton text="Try again" onPress={onRetry} />
-            </View>
-          ) : (
-            <Text style={styles.note}>
-              {filter === 'Free' && events.length > 0
+          <EventsNote
+            loading={loading}
+            failed={failed}
+            onRetry={onRetry}
+            text={
+              filter === 'Free' && events.length > 0
                 ? 'Nothing marked free on this day.'
-                : 'Nothing listed for this day.'}
-            </Text>
-          )
+                : 'Nothing listed for this day.'
+            }
+          />
         }
       />
     </View>
   );
 }
 
-type RowProps = {event: EventGroup; from: Coordinates | null; onPress: (event: EventGroup) => void};
+type NoteProps = {loading: boolean; failed: boolean; onRetry: () => void; text: string};
 
-function EventRow({event, from, onPress}: RowProps) {
+/** In place of events: why there are none. */
+export function EventsNote({loading, failed, onRetry, text}: NoteProps) {
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
+  if (loading) {
+    return <ActivityIndicator color={theme.muted} />;
+  }
+  return failed ? (
+    <View style={styles.empty}>
+      <Text style={styles.note}>Events could not be loaded.</Text>
+      <InkButton text="Try again" onPress={onRetry} />
+    </View>
+  ) : (
+    <Text style={styles.note}>{text}</Text>
+  );
+}
+
+type RowProps = {
+  event: EventGroup;
+  from: Coordinates | null;
+  onPress: (event: EventGroup) => void;
+  /** Whether it is open beside the list. */
+  selected?: boolean;
+};
+
+export function EventRow({event, from, onPress, selected}: RowProps) {
   const styles = useThemedStyles(createStyles);
   const place = [event.venue, from && distanceLabel(from, event.coordinates)].filter(Boolean).join(' · ');
   return (
     <Pressable
       onPress={() => onPress(event)}
-      style={styles.row}
+      style={[styles.row, selected !== undefined && styles.rowRoom, selected && styles.rowOpen]}
       accessibilityRole="button"
-      accessibilityLabel={[event.title, whenLabel(event), place, event.free && 'Free'].filter(Boolean).join(', ')}>
+      accessibilityLabel={[event.title, whenLabel(event), place, event.free && 'Free'].filter(Boolean).join(', ')}
+      accessibilityState={{selected: Boolean(selected)}}>
       <View style={styles.tile}>
         <TicketIcon color={ON_HIGHLIGHT} />
       </View>
@@ -151,6 +172,8 @@ const createStyles = (theme: Theme) =>
     empty: {alignItems: 'flex-start', gap: 12},
     note: {...ROUNDED, fontSize: 15, color: theme.muted},
     row: {flexDirection: 'row', alignItems: 'center', gap: 12},
+    rowRoom: {marginHorizontal: -10, padding: 10, borderRadius: 20},
+    rowOpen: {backgroundColor: theme.fill},
     tile: {
       width: 56,
       height: 56,

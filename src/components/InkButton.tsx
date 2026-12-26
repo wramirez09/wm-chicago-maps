@@ -43,6 +43,6 @@ const createStyles = (theme: Theme) =>
     main: {backgroundColor: HIGHLIGHT},
     grow: {flex: 1},
     disabled: {opacity: 0.45},
-    text: {...ROUNDED, fontSize: 16, fontWeight: '800', color: theme.text},
+    text: {textAlign: 'center', ...ROUNDED, fontSize: 16, fontWeight: '800', color: theme.text},
     mainText: {color: ON_HIGHLIGHT},
   });
