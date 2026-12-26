@@ -6,13 +6,13 @@ import type {OverlayPressHandler} from './types';
 const SOURCE_ID = 'search-pin';
 
 type Props = {
-  /** Where the last search landed, or null for no pin. */
+  /** Where the last search or times answer landed, or null for no pin. */
   at: [number, number] | null;
   onPress: OverlayPressHandler;
 };
 
 /**
- * A pin standing on the place a search found. A map layer, not a Marker: on
+ * A pin standing on the place a search, or a question about times, found. A map layer, not a Marker: on
  * iOS a tapped Marker swallows the next tap on the map.
  */
 export function SearchPinOverlay({at, onPress}: Props) {

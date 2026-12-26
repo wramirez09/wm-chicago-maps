@@ -216,8 +216,10 @@ export function MapScreen() {
   // What each kind of times is showing. The map follows the one on screen.
   const [answers, setAnswers] = useState<Record<TimesMode, TimesAnswer | null>>(NO_ANSWERS);
   const answer = timesOpen ? answers[timesMode] : null;
+  /** The stop or station the times panel is answering for. */
+  const panelStop = answer?.stop ?? null;
   const busDirections = useBusDirections({enabled: timesOpen});
-  // Which view was last framed: a stop's card opens closer than its answer did.
+  // Which stop's card was last framed.
   const framed = useRef<string | null>(null);
   // The zoom the open card's feature was shown at.
   const openedZoom = useRef(CHICAGO_ZOOM);
@@ -657,7 +659,8 @@ export function MapScreen() {
   );
 
   const handlePinPress = useCallback(() => {
-    if (guidingRef.current) {
+    // The pin on a times answer: its panel is already open.
+    if (guidingRef.current || panelStop) {
       return;
     }
     if (routeMode && selected === pinned) {
@@ -665,7 +668,7 @@ export function MapScreen() {
     } else if (pinned?.coordinates) {
       showPinned({...pinned, coordinates: pinned.coordinates});
     }
-  }, [pinned, routeMode, selected, showPinned]);
+  }, [panelStop, pinned, routeMode, selected, showPinned]);
 
   const handleSearchClear = useCallback(() => {
     setPinned(null);
@@ -723,7 +726,7 @@ export function MapScreen() {
       setAnswers(current => ({...current, bus}));
       if (result?.stop) {
         stopFollowing();
-        cameraRef.current?.easeTo({...belowPanel(result.stop.coordinates, 13, angle.current.bearing, layoutRef.current), duration: 600});
+        cameraRef.current?.easeTo({...belowPanel(result.stop.coordinates, PLACE_ZOOM, angle.current.bearing, layoutRef.current), duration: 600});
       }
     },
     [stopFollowing],
@@ -745,7 +748,7 @@ export function MapScreen() {
   useEffect(() => {
     if (trainStop) {
       stopFollowing();
-      cameraRef.current?.easeTo({...belowPanel(trainStop, 13, angle.current.bearing, layoutRef.current), duration: 600});
+      cameraRef.current?.easeTo({...belowPanel(trainStop, PLACE_ZOOM, angle.current.bearing, layoutRef.current), duration: 600});
     }
   }, [stopFollowing, trainStop]);
 
@@ -1041,34 +1044,28 @@ export function MapScreen() {
     [moveLeaning, select, viewport],
   );
 
-  // The stop or station whose vehicles are showing, if one is.
-  const panelStop = answer?.stop ?? null;
   const cardStop = selected?.live?.kind === 'arrivals' ? selected.coordinates : undefined;
-  const watchedStop = panelStop ?? cardStop;
 
-  // Once per view, when its first positions arrive: zoom out if the nearest
-  // vehicle is off screen. After that the camera is the user's.
+  // Once per card, when its first positions arrive: zoom out if the nearest
+  // vehicle is off screen. After that the camera is the user's. A times answer
+  // stays close in on its stop instead.
   useEffect(() => {
-    if (!watchedStop) {
+    if (panelStop || !cardStop) {
       framed.current = null;
       return;
     }
     const vehicles = [...(buses.data?.vehicles ?? []), ...(trains.data?.vehicles ?? [])];
-    const view = `${panelStop ? 'panel' : 'card'}:${watchedStop.join(',')}`;
+    const view = `card:${cardStop.join(',')}`;
     // A route has the camera while it shows.
     if (route || framed.current === view || vehicles.length === 0) {
       return;
     }
     framed.current = view;
-    const closest = panelStop ? 13 : openedZoom.current;
-    const zoom = zoomToNearest(watchedStop, vehicles, closest);
-    if (zoom < closest) {
-      cameraRef.current?.easeTo({
-        ...(panelStop ? belowPanel(watchedStop, zoom, angle.current.bearing, layoutRef.current) : focus(watchedStop, zoom)),
-        duration: 800,
-      });
+    const zoom = zoomToNearest(cardStop, vehicles, openedZoom.current);
+    if (zoom < openedZoom.current) {
+      cameraRef.current?.easeTo({...focus(cardStop, zoom), duration: 800});
     }
-  }, [buses.data, focus, panelStop, route, trains.data, watchedStop]);
+  }, [buses.data, cardStop, focus, panelStop, route, trains.data]);
 
   const handleMapPress = useCallback(() => select(null), [select]);
   // Touching the map makes room for it, rather than losing the route.
@@ -1447,7 +1444,7 @@ export function MapScreen() {
 
           {/* Hidden while a route leads somewhere else, or it would look like its end. */}
           <SearchPinOverlay
-            at={routeMode && selected !== pinned ? null : (pinned?.coordinates ?? null)}
+            at={panelStop ?? (routeMode && selected !== pinned ? null : (pinned?.coordinates ?? null))}
             onPress={handlePinPress}
           />
 
