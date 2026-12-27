@@ -253,7 +253,7 @@ first row, and they start working when the endpoint exists.
 | Feature | Needs |
 | --- | --- |
 | Divvy, areas | Served by the AWS backend, but not turned on in the app: hidden by `NOT_SERVED` in `src/config/layers.ts` |
-| Sign-in, vouching, submissions | `/v1/auth/*` and `/v1/me` on the AWS backend |
+| Sign-in, vouching, submissions | An Amazon Cognito user pool, and `/v1/me` on the AWS backend |
 | Metra arrivals | Metra support in the backend (`/v1/transit/arrivals?mode=metra` answers `400`, "not implemented yet") |
 | Weather chip | A weather endpoint |
 | Parks, wards layers | Boundary layers |
@@ -261,14 +261,15 @@ first row, and they start working when the endpoint exists.
 
 ### Auth
 
-The backend owns auth. `src/api/auth.ts` sends a provider identity token to
-`POST /v1/auth/native` and stores the returned JWT pair; the client attaches
-the access token and, on a 401, refreshes once and retries once. Refresh is
-single-flight because the backend rotates refresh tokens — two concurrent
-refreshes would present a revoked token and sign the user out. There is no
-sign-in UI yet; obtaining an identity token needs
-`@invertase/react-native-apple-authentication` or
-`@react-native-google-signin/google-signin`.
+Signing in is only for posting and managing an account; everything else works
+without it. `src/api/auth.ts` opens Apple's or Google's page through Amazon
+Cognito (OAuth's authorization code flow with PKCE) and stores the tokens
+Cognito returns. The client attaches the access token and, on a 401, refreshes
+once and retries once. Refresh is single-flight because refresh tokens rotate:
+two at once would present a used token and sign the user out.
+
+Set `AUTH_DOMAIN` and `AUTH_CLIENT_ID` in `.env` to turn it on. There is no
+sign-in screen yet.
 
 ### Tests
 

@@ -35,7 +35,7 @@ describe('apiFetch', () => {
     await apiFetch('/v1/layers');
     authStorage.set('accessToken', 'token-123');
     await apiFetch('/v1/me');
-    await apiFetch('/v1/auth/refresh', {method: 'POST', anonymous: true});
+    await apiFetch('/v1/geocode', {method: 'POST', anonymous: true});
 
     expect([0, 1, 2].map(i => header(i, 'x-api-key'))).toEqual(Array(3).fill('test-client-key'));
     restore();
@@ -46,7 +46,7 @@ describe('apiFetch', () => {
 
     await apiFetch('/v1/layers');
     authStorage.set('accessToken', 'token-123');
-    await apiFetch('/v1/auth/refresh', {method: 'POST', anonymous: true});
+    await apiFetch('/v1/geocode', {method: 'POST', anonymous: true});
 
     expect(header(0, 'Authorization')).toBeUndefined();
     expect(header(1, 'Authorization')).toBeUndefined();

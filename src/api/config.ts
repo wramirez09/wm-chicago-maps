@@ -24,6 +24,16 @@ export const API_URL = (env.API_URL || DEFAULT_API_URL).replace(/\/+$/, '');
  */
 export const API_CLIENT_KEY = env.API_CLIENT_KEY?.trim() || undefined;
 
+/**
+ * Where people sign in: an Amazon Cognito domain, and this app's client ID
+ * there. Neither is a secret. Undefined when unset, and then sign-in is off.
+ */
+export const AUTH_DOMAIN = env.AUTH_DOMAIN?.trim().replace(/\/+$/, '') || undefined;
+export const AUTH_CLIENT_ID = env.AUTH_CLIENT_ID?.trim() || undefined;
+
+/** Registered with Cognito, and its scheme in Info.plist and build.gradle. */
+export const AUTH_REDIRECT_URL = 'com.wramirez.chicagomaps://auth/callback';
+
 /** Requests give up after this. */
 export const REQUEST_TIMEOUT_MS = 10_000;
 

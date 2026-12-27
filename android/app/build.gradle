@@ -95,6 +95,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        // Where the sign-in page returns to; see AUTH_REDIRECT_URL in src/api/config.ts.
+        manifestPlaceholders.put("appAuthRedirectScheme", "com.wramirez.chicagomaps")
     }
     signingConfigs {
         debug {

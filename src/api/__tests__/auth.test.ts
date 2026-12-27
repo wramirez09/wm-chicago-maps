@@ -1,39 +1,62 @@
-import {refresh, signInNative, signOut, isSignedIn} from '../auth';
+import {authorize} from 'react-native-app-auth';
+
+import {isSignedIn, refresh, signIn, signOut} from '../auth';
 import {apiFetch} from '../client';
 import {authStorage} from '../storage';
 import {getAccessToken, getRefreshToken, setTokens} from '../tokens';
 import {mockFetch} from './mockFetch';
 
+jest.mock('react-native-app-auth', () => ({authorize: jest.fn()}));
+const authorizeMock = authorize as jest.Mock;
+
 const PAIR = {accessToken: 'access-1', refreshToken: 'refresh-1', expiresIn: 900};
-const ROTATED = {accessToken: 'access-2', refreshToken: 'refresh-2', expiresIn: 900};
+const ROTATED = {access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 900};
+const REFUSED = {status: 400, body: {error: 'invalid_grant'}};
 const UNAUTHORIZED = {status: 401, body: {statusCode: 401, error: 'Unauthorized', message: 'jwt expired'}};
-const IDENTITY_TOKEN = 'eyJhbGciOiJSUzI1NiJ9.identity-token-from-apple';
 
-const bodyOf = (init: RequestInit) => JSON.parse(String(init.body));
+const bodyOf = (init: RequestInit) => Object.fromEntries(new URLSearchParams(String(init.body)));
 
-beforeEach(() => authStorage.clearAll());
+beforeEach(() => {
+  authStorage.clearAll();
+  authorizeMock.mockReset();
+});
 
-describe('signInNative', () => {
-  it('posts the identity token anonymously and stores the returned pair', async () => {
-    const {requests, header, restore} = mockFetch([{body: PAIR}]);
+describe('signIn', () => {
+  it('goes straight to the provider and stores the tokens', async () => {
+    authorizeMock.mockResolvedValue({
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
+      accessTokenExpirationDate: new Date(Date.now() + 900_000).toISOString(),
+    });
 
-    await signInNative({provider: 'apple', identityToken: IDENTITY_TOKEN});
+    await expect(signIn('apple')).resolves.toBe(true);
 
-    expect(requests[0].url).toBe('http://api.test/v1/auth/native');
-    expect(bodyOf(requests[0].init)).toEqual({provider: 'apple', identityToken: IDENTITY_TOKEN});
-    expect(header(0, 'Authorization')).toBeUndefined();
+    expect(authorizeMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientId: 'test-auth-client',
+        redirectUrl: 'com.wramirez.chicagomaps://auth/callback',
+        additionalParameters: {identity_provider: 'SignInWithApple'},
+      }),
+    );
+    // PKCE is on unless turned off, and an app must never hold a client secret.
+    const config = authorizeMock.mock.calls[0][0];
+    expect(config.usePKCE).not.toBe(false);
+    expect(config).not.toHaveProperty('clientSecret');
     expect(getAccessToken()).toBe('access-1');
     expect(getRefreshToken()).toBe('refresh-1');
     expect(isSignedIn()).toBe(true);
-    restore();
   });
 
-  it('rejects a malformed identity token before making a request', async () => {
-    const {requests, restore} = mockFetch([{body: PAIR}]);
+  it('resolves false when the person closes the sheet', async () => {
+    authorizeMock.mockRejectedValue(Object.assign(new Error('closed'), {code: 'user_cancelled'}));
+    await expect(signIn('google')).resolves.toBe(false);
+    expect(isSignedIn()).toBe(false);
+  });
 
-    await expect(signInNative({provider: 'google', identityToken: 'short'})).rejects.toThrow();
-    expect(requests).toHaveLength(0);
-    restore();
+  it('passes on any other failure', async () => {
+    authorizeMock.mockRejectedValue(Object.assign(new Error('no'), {code: 'access_denied'}));
+    await expect(signIn('google')).rejects.toThrow('no');
+    expect(isSignedIn()).toBe(false);
   });
 });
 
@@ -44,8 +67,15 @@ describe('401 handling in the client', () => {
 
     await expect(apiFetch('/v1/me')).resolves.toMatchObject({status: 200});
 
-    expect(requests.map(r => new URL(r.url).pathname)).toEqual(['/v1/me', '/v1/auth/refresh', '/v1/me']);
-    expect(bodyOf(requests[1].init)).toEqual({refreshToken: 'refresh-1'});
+    expect(requests.map(r => new URL(r.url).pathname)).toEqual(['/v1/me', '/oauth2/token', '/v1/me']);
+    expect(requests[1].url).toBe('https://auth.test/oauth2/token');
+    expect(bodyOf(requests[1].init)).toEqual({
+      grant_type: 'refresh_token',
+      refresh_token: 'refresh-1',
+      client_id: 'test-auth-client',
+    });
+    // The app's API key is for our own API only.
+    expect(header(1, 'x-api-key')).toBeUndefined();
     expect(header(2, 'Authorization')).toBe('Bearer access-2');
     expect(getRefreshToken()).toBe('refresh-2');
     restore();
@@ -56,13 +86,13 @@ describe('401 handling in the client', () => {
     const {requests, restore} = mockFetch([UNAUTHORIZED, {body: ROTATED}, UNAUTHORIZED]);
 
     await expect(apiFetch('/v1/me')).rejects.toMatchObject({statusCode: 401});
-    expect(requests.filter(r => r.url.endsWith('/v1/auth/refresh'))).toHaveLength(1);
+    expect(requests.filter(r => r.url.endsWith('/oauth2/token'))).toHaveLength(1);
     restore();
   });
 
   it('ends the session when the refresh token is rejected', async () => {
     setTokens(PAIR);
-    const {restore} = mockFetch([UNAUTHORIZED, UNAUTHORIZED]);
+    const {restore} = mockFetch([UNAUTHORIZED, REFUSED]);
 
     await expect(apiFetch('/v1/me')).rejects.toMatchObject({statusCode: 401});
     expect(getAccessToken()).toBeUndefined();
@@ -79,9 +109,9 @@ describe('401 handling in the client', () => {
     restore();
   });
 
-  it.each([403, 404, 429])('keeps the session when the refresh answers %i', async status => {
+  it.each([400, 403, 404, 429, 500])('keeps the session when the refresh answers %i', async status => {
     setTokens(PAIR);
-    const {restore} = mockFetch([UNAUTHORIZED, {status, body: {message: 'nope'}}]);
+    const {restore} = mockFetch([UNAUTHORIZED, {status, body: {error: 'invalid_client'}}]);
 
     await expect(apiFetch('/v1/me')).rejects.toMatchObject({statusCode: 401});
     expect(getRefreshToken()).toBe('refresh-1');
@@ -101,8 +131,27 @@ describe('401 handling in the client', () => {
     await Promise.all([apiFetch('/v1/me'), apiFetch('/v1/places/x')]);
 
     // Two refreshes would present refresh-1 twice; the second would be revoked.
-    expect(requests.filter(r => r.url.endsWith('/v1/auth/refresh'))).toHaveLength(1);
+    expect(requests.filter(r => r.url.endsWith('/oauth2/token'))).toHaveLength(1);
     expect(getRefreshToken()).toBe('refresh-2');
+    restore();
+  });
+
+  it('stays signed out when that happens during a refresh', async () => {
+    setTokens(PAIR);
+    const {restore} = mockFetch([{body: ROTATED}]);
+    const refreshing = refresh();
+    authStorage.clearAll();
+    await expect(refreshing).resolves.toBe(false);
+    expect(isSignedIn()).toBe(false);
+    restore();
+  });
+
+  it('keeps the old refresh token when no new one is sent', async () => {
+    setTokens(PAIR);
+    const {restore} = mockFetch([{body: {access_token: 'access-2', expires_in: 900}}]);
+    await expect(refresh()).resolves.toBe(true);
+    expect(getAccessToken()).toBe('access-2');
+    expect(getRefreshToken()).toBe('refresh-1');
     restore();
   });
 
@@ -131,8 +180,8 @@ describe('signOut', () => {
 
     await signOut();
 
-    expect(new URL(requests[0].url).pathname).toBe('/v1/auth/logout');
-    expect(bodyOf(requests[0].init)).toEqual({refreshToken: 'refresh-1'});
+    expect(requests[0].url).toBe('https://auth.test/oauth2/revoke');
+    expect(bodyOf(requests[0].init)).toEqual({token: 'refresh-1', client_id: 'test-auth-client'});
     expect(isSignedIn()).toBe(false);
     restore();
   });

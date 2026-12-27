@@ -1,69 +1,76 @@
 /**
- * Session management against the API's own auth. No UI yet.
+ * Signing in and out, with Amazon Cognito. No screens yet.
  *
- * The backend owns auth: the app signs in natively with Apple or Google, sends
- * the provider's identity token to POST /v1/auth/native, and receives the
- * API's own JWT pair. Tokens live in MMKV (see tokens.ts); the client attaches
- * the access token and refreshes on 401 (see client.ts).
- *
- * TODO(native sign-in): not added in this pass. Obtaining an identity token
- * needs native modules:
- *   - Sign in with Apple: @invertase/react-native-apple-authentication
- *   - Google:             @react-native-google-signin/google-signin
- * Each yields an identity token to pass to signInNative({provider, identityToken}).
- * Apple sends the user's name only on first sign-in; forward it as displayName.
+ * The app opens Apple's or Google's page in a browser sheet, through Cognito,
+ * and gets back Cognito's own tokens (OAuth's authorization code flow with
+ * PKCE, so the app holds no secret). The client attaches the access token and
+ * refreshes on a 401; see client.ts.
  */
-import {NativeSignIn, TokenPair} from '@wm/shared';
-import type {z} from 'zod';
+import {authorize} from 'react-native-app-auth';
 
-import {apiFetch, apiRequest, refreshSession} from './client';
-import {clearTokens, getAccessToken, getRefreshToken, setTokens, type TokenPairData} from './tokens';
+import {refreshSession} from './client';
+import {AUTH_CLIENT_ID, AUTH_DOMAIN, AUTH_REDIRECT_URL} from './config';
+import {revokeToken} from './oauth';
+import {clearTokens, getAccessToken, getRefreshToken, setTokens} from './tokens';
 
 export {getAccessToken, getRefreshToken} from './tokens';
 
-export type NativeSignInInput = z.input<typeof NativeSignIn>;
+export type SignInProvider = 'apple' | 'google';
 
-/** POST /v1/auth/native with a provider identity token; stores the JWT pair. */
-export async function signInNative(input: NativeSignInInput): Promise<TokenPairData> {
-  // Validate before sending, so a malformed token fails here, not as a 400.
-  const body = NativeSignIn.parse(input);
-  const pair = await apiRequest('/v1/auth/native', TokenPair, {
-    method: 'POST',
-    body,
-    anonymous: true,
-  });
-  setTokens(pair);
-  return pair;
+/** Cognito's names for them. Naming one skips Cognito's own page. */
+const PROVIDERS: Record<SignInProvider, string> = {apple: 'SignInWithApple', google: 'Google'};
+
+/** Whether this build knows where to sign in. */
+export const canSignIn = Boolean(AUTH_DOMAIN && AUTH_CLIENT_ID);
+
+/** Resolves true once signed in, or false if the person closed the sheet. */
+export async function signIn(provider: SignInProvider): Promise<boolean> {
+  if (!AUTH_DOMAIN || !AUTH_CLIENT_ID) {
+    throw new Error('Sign-in is not set up in this build');
+  }
+  try {
+    const result = await authorize({
+      clientId: AUTH_CLIENT_ID,
+      redirectUrl: AUTH_REDIRECT_URL,
+      scopes: ['openid', 'email', 'profile'],
+      serviceConfiguration: {
+        authorizationEndpoint: `${AUTH_DOMAIN}/oauth2/authorize`,
+        tokenEndpoint: `${AUTH_DOMAIN}/oauth2/token`,
+        revocationEndpoint: `${AUTH_DOMAIN}/oauth2/revoke`,
+      },
+      additionalParameters: {identity_provider: PROVIDERS[provider]},
+      // No cookies left behind, so signing out really does let someone else sign in.
+      iosPrefersEphemeralSession: true,
+      androidPrefersEphemeralSession: true,
+    });
+    setTokens({
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      expiresIn: Math.max(0, (Date.parse(result.accessTokenExpirationDate) - Date.now()) / 1000),
+    });
+    return true;
+  } catch (error) {
+    if ((error as {code?: string})?.code === 'user_cancelled') {
+      return false;
+    }
+    throw error;
+  }
 }
 
-/**
- * POST /v1/auth/refresh. Resolves true with a fresh pair stored, false if
- * there is no session or it could not be refreshed. Shares an in-flight
- * refresh with the client's 401 handling (refresh tokens rotate).
- */
+/** True with fresh tokens stored; false with no session, or if it could not be refreshed. */
 export function refresh(): Promise<boolean> {
   return refreshSession();
 }
 
 /**
- * POST /v1/auth/logout, revoking the refresh token server-side.
- *
  * Local tokens are cleared *before* the request: someone who taps "Sign out"
- * on a train with no signal is signed out on the device regardless. The
- * server-side revoke is then best effort; if it fails, the refresh token
- * simply expires on its own.
+ * on a train with no signal is signed out on the device regardless.
  */
 export async function signOut(): Promise<void> {
   const refreshToken = getRefreshToken();
   clearTokens();
-
-  if (!refreshToken) {
-    return;
-  }
-  try {
-    await apiFetch('/v1/auth/logout', {method: 'POST', body: {refreshToken}, anonymous: true});
-  } catch {
-    // Best effort; see above.
+  if (refreshToken) {
+    await revokeToken(refreshToken);
   }
 }
 

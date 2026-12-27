@@ -19,6 +19,7 @@
     "@tanstack/react-query-persist-client": "^5.103.1",
     "react": "19.2.3",
     "react-native": "0.87.1",
+    "react-native-app-auth": "^9.1.0",
     "react-native-config": "^1.7.2",
     "react-native-mmkv": "^4.3.2",
     "react-native-nitro-modules": "^0.37.1",

@@ -11,5 +11,7 @@ module.exports = {
   default: {
     API_URL: 'http://api.test',
     API_CLIENT_KEY: 'test-client-key',
+    AUTH_DOMAIN: 'https://auth.test',
+    AUTH_CLIENT_ID: 'test-auth-client',
   },
 };

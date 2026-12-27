@@ -6,10 +6,11 @@
  * from the vendored copy, the app fails loudly at the boundary instead of
  * rendering undefined fields three components later.
  */
-import {ErrorResponse, TokenPair} from '@wm/shared';
+import {ErrorResponse} from '@wm/shared';
 import type {z} from 'zod';
 
 import {API_CLIENT_KEY, API_URL, COLD_START_TIMEOUT_MS, REQUEST_TIMEOUT_MS} from './config';
+import {refreshTokens} from './oauth';
 import {clearTokens, getAccessToken, getRefreshToken, setTokens} from './tokens';
 
 export class ApiError extends Error {
@@ -44,7 +45,7 @@ export type RequestOptions = {
   signal?: AbortSignal;
   /** Sent as If-None-Match. A 304 then resolves as `notModified`. */
   etag?: string;
-  /** Skip the Authorization header, e.g. for the token refresh itself. */
+  /** Skip the Authorization header. */
   anonymous?: boolean;
 };
 
@@ -91,7 +92,7 @@ let refreshInFlight: Promise<boolean> | null = null;
 /**
  * Exchanges the refresh token for a new pair. Resolves true on success.
  *
- * Single-flight, and it has to be: the backend ROTATES refresh tokens, revoking
+ * Single-flight, and it has to be: Cognito ROTATES refresh tokens, revoking
  * the old one on use. If two requests hit 401 together and each refreshed, the
  * first would rotate the token and the second would present a revoked one,
  * fail, and sign the user out for no reason. Concurrent callers share one
@@ -112,25 +113,20 @@ async function performRefresh(): Promise<boolean> {
     return false;
   }
 
-  try {
-    const {json} = await send('/v1/auth/refresh', {
-      method: 'POST',
-      body: {refreshToken},
-      anonymous: true,
-    });
-    setTokens(TokenPair.parse(json));
-    return true;
-  } catch (error) {
-    // 401 (revoked, expired, unknown) or 400 (malformed) is a verdict on the
-    // refresh token: the session is over, so drop it. Anything else says
-    // nothing about the token: a 403 is the API key, a 404 a route that is not
-    // deployed, a 429 throttling, and a 5xx or network failure is transient.
-    // Keep the tokens so a later request can try again.
-    if (error instanceof ApiError && (error.statusCode === 401 || error.statusCode === 400)) {
-      clearTokens();
-    }
+  const result = await refreshTokens(refreshToken);
+  if (getRefreshToken() !== refreshToken) {
+    // Signed out, or in again, while waiting. That session is not this one's to change.
     return false;
   }
+  if (result === 'ended') {
+    clearTokens();
+    return false;
+  }
+  if (result === 'failed') {
+    return false;
+  }
+  setTokens(result);
+  return true;
 }
 
 /**
