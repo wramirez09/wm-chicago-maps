@@ -268,8 +268,8 @@ Cognito returns. The client attaches the access token and, on a 401, refreshes
 once and retries once. Refresh is single-flight because refresh tokens rotate:
 two at once would present a used token and sign the user out.
 
-Set `AUTH_DOMAIN` and `AUTH_CLIENT_ID` in `.env` to turn it on. There is no
-sign-in screen yet.
+Set `AUTH_DOMAIN` and `AUTH_CLIENT_ID` in `.env` to turn it on. Without them the
+account button shows only in development builds.
 
 ### Tests
 

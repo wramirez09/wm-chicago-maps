@@ -1,5 +1,5 @@
 /**
- * Signing in and out, with Amazon Cognito. No screens yet.
+ * Signing in and out, with Amazon Cognito. The screens are in Account.tsx.
  *
  * The app opens Apple's or Google's page in a browser sheet, through Cognito,
  * and gets back Cognito's own tokens (OAuth's authorization code flow with
@@ -11,9 +11,9 @@ import {authorize} from 'react-native-app-auth';
 import {refreshSession} from './client';
 import {AUTH_CLIENT_ID, AUTH_DOMAIN, AUTH_REDIRECT_URL} from './config';
 import {revokeToken} from './oauth';
-import {clearTokens, getAccessToken, getRefreshToken, setTokens} from './tokens';
+import {clearTokens, getRefreshToken, setTokens} from './tokens';
 
-export {getAccessToken, getRefreshToken} from './tokens';
+export {getAccessToken, getRefreshToken, isSignedIn, useSignedIn} from './tokens';
 
 export type SignInProvider = 'apple' | 'google';
 
@@ -72,8 +72,4 @@ export async function signOut(): Promise<void> {
   if (refreshToken) {
     await revokeToken(refreshToken);
   }
-}
-
-export function isSignedIn(): boolean {
-  return Boolean(getAccessToken() || getRefreshToken());
 }

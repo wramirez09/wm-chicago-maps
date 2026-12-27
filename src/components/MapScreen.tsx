@@ -34,6 +34,7 @@ import {EventsPanel} from './EventsPanel';
 import {FeatureCard, type MapSelection} from './FeatureCard';
 import {LayerAttribution} from './LayerAttribution';
 import {LayersButton, LayersPanel} from './LayersPanel';
+import {Account, AccountButton} from './Account';
 import {LocateButton} from './LocateButton';
 import {ReviewForm} from './ReviewForm';
 import {InkButton} from './InkButton';
@@ -215,6 +216,7 @@ export function MapScreen() {
   const {drafts, save: saveDraft, remove: removeDraft} = useReviewDrafts();
   const draftOf = (key: string) => drafts.find(draft => draft.subject.key === key);
   const [layersOpen, setLayersOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [timesMode, setTimesMode] = useState<TimesMode>('bus');
   // What each kind of times is showing. The map follows the one on screen.
   const [answers, setAnswers] = useState<Record<TimesMode, TimesAnswer | null>>(NO_ANSWERS);
@@ -1191,7 +1193,9 @@ export function MapScreen() {
   // Android's back button closes whatever is on top before leaving the app.
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (reviewing) {
+      if (accountOpen) {
+        setAccountOpen(false);
+      } else if (reviewing) {
         setReviewing(null);
       } else if (reviewsOf) {
         setReviewsOf(null);
@@ -1217,7 +1221,7 @@ export function MapScreen() {
       return true;
     });
     return () => subscription.remove();
-  }, [allEvents, clearRoute, filtersOpen, guiding, layersOpen, openEvent, reviewing, reviewsOf, routeMode, routeSteps, tab]);
+  }, [accountOpen, allEvents, clearRoute, filtersOpen, guiding, layersOpen, openEvent, reviewing, reviewsOf, routeMode, routeSteps, tab]);
 
   const nearbyTitle = `${eventDay === today && chicagoHour(Date.now()) >= 17 ? 'Tonight' : eventDayName} in Chicago`;
   const listProps: EventListProps = {
@@ -1276,6 +1280,7 @@ export function MapScreen() {
       onClose={() => setReviewing(null)}
     />
   ) : null;
+  const accountButton = <AccountButton onPress={() => setAccountOpen(true)} />;
   const search = (
     <SearchBar onSelect={handleSearchSelect} onSelectAddress={handleSelectAddress} onClear={handleSearchClear} />
   );
@@ -1618,7 +1623,12 @@ export function MapScreen() {
         {timesOpen || routeOpen || guiding || layout === 'landscape' ? null : (
           <View style={styles.searchRow} pointerEvents="box-none">
             <View style={styles.search}>{search}</View>
-            {tablet ? null : <LayersButton open={layersOpen} onPress={toggleLayers} />}
+            {tablet ? null : (
+              <>
+                {accountButton}
+                <LayersButton open={layersOpen} onPress={toggleLayers} />
+              </>
+            )}
           </View>
         )}
         {layout === 'landscape' || listOpen || guiding ? null : hintViews}
@@ -1657,6 +1667,7 @@ export function MapScreen() {
 
       {tablet && !guiding ? (
         <View style={[styles.layersButton, {top: insets.top + EDGE}]}>
+          {accountButton}
           <LayersButton open={layersOpen} onPress={toggleLayers} />
         </View>
       ) : null}
@@ -1809,6 +1820,8 @@ export function MapScreen() {
       ) : (
         reviewForm
       )}
+
+      {accountOpen ? <Account tablet={tablet} onClose={() => setAccountOpen(false)} /> : null}
     </View>
   );
 }
@@ -1945,9 +1958,9 @@ const createStyles = (theme: Theme) =>
     besideList: {marginTop: 4, marginBottom: 20, ...inked(theme, 5), borderRadius: 28},
     topPortrait: {left: MARGIN, right: undefined, width: 460},
     topLandscape: {left: RAIL + 14, right: undefined, width: PANEL - 28},
-    layersButton: {position: 'absolute', right: MARGIN},
+    layersButton: {position: 'absolute', right: MARGIN, flexDirection: 'row', gap: STACK_GAP},
     layersFloat: {left: undefined, right: MARGIN, width: 356, justifyContent: 'flex-start'},
-    sideHints: {position: 'absolute', right: MARGIN + 60, alignItems: 'flex-start', gap: STACK_GAP},
+    sideHints: {position: 'absolute', right: MARGIN + 112, alignItems: 'flex-start', gap: STACK_GAP},
     cardPortrait: {left: MARGIN, right: undefined, width: 440},
     float: {left: RAIL + PANEL + 16, right: undefined, bottom: undefined, width: FLOAT},
     floatCard: {position: 'absolute', ...inked(theme, 5), borderRadius: 28},
