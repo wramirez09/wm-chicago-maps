@@ -116,7 +116,7 @@ import {
 } from '../lib/recenter';
 import {type Bounds, boundsOf, fitCamera} from '../lib/fitCamera';
 import {filterEvents, NO_FILTERS} from '../lib/eventFilters';
-import {chicagoHour, dayName, type EventGroup, eventsCredit, groupEvents, upcomingDays} from '../lib/events';
+import {chicagoHour, dayName, type EventGroup, groupEvents, hasJamBase, upcomingDays} from '../lib/events';
 import {
   FLOAT,
   FLOAT_ROOM,
@@ -1224,7 +1224,16 @@ export function MapScreen() {
   }, [accountOpen, allEvents, clearRoute, filtersOpen, guiding, layersOpen, openEvent, reviewing, reviewsOf, routeMode, routeSteps, tab]);
 
   const nearbyTitle = `${eventDay === today && chicagoHour(Date.now()) >= 17 ? 'Tonight' : eventDayName} in Chicago`;
+  const cardOpen = Boolean(selected && !routeOpen && !guiding && !layersCover && !listOpen);
+  // A card on the map beside the panel, which covers the map's left side.
+  const floating = layout === 'landscape' && !guiding && Boolean(openEvent || reviewsOf || cardOpen);
+  const mapButtons = tablet ? !guiding : !(selected || layersOpen || listOpen);
+  // One credit a screen is enough: the map's own, or the list's when that is hidden.
+  const mapCredit = mapButtons && !floating && eventsOnMap;
+  const listCredit =
+    layout === 'landscape' && !routeOpen && (tab === 'map' || tab === 'events') && hasJamBase(listed);
   const listProps: EventListProps = {
+    credited: mapCredit,
     events: listed,
     total: events.length,
     filters,
@@ -1257,6 +1266,7 @@ export function MapScreen() {
       from={userLocation}
       draft={draftOf(`event:${event.key}`)}
       inset={tablet}
+      credited={tablet && (mapCredit || listCredit)}
       onClose={layout === 'portrait' ? undefined : () => setOpenEvent(null)}
       onDirections={handleEventDirections}
       onWrite={setReviewing}
@@ -1296,10 +1306,6 @@ export function MapScreen() {
     onClear: clearRoute,
     onStart: startGuiding,
   };
-  const cardOpen = Boolean(selected && !routeOpen && !guiding && !layersCover && !listOpen);
-  // A card on the map beside the panel, which covers the map's left side.
-  const floating = layout === 'landscape' && !guiding && Boolean(openEvent || placeReviews || cardOpen);
-  const mapButtons = tablet ? !guiding : !(selected || layersOpen || listOpen);
   const mapEdge = tablet ? MARGIN : EDGE;
   const aboveBar = tablet ? frame.bottom + (frame.bottom > barHeight ? SHEET_OVERLAP : 0) : barHeight;
   // The map's own corners, measured inside the map.
@@ -1646,7 +1652,7 @@ export function MapScreen() {
           pointerEvents="box-none">
           <LayerAttribution
             visibility={visibility}
-            eventsCredit={eventsOnMap ? eventsCredit(events) : null}
+            events={eventsOnMap ? events : []}
           />
         </View>
       ) : null}

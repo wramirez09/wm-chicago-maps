@@ -1,5 +1,5 @@
 import React from 'react';
-import {BackHandler} from 'react-native';
+import {BackHandler, Linking} from 'react-native';
 import ReactTestRenderer, {act} from 'react-test-renderer';
 
 import {EventCollection} from '@wm/shared';
@@ -106,18 +106,21 @@ describe('events and reviews', () => {
       expect.anything(),
       expect.objectContaining({query: expect.objectContaining({include: 'library,jambase'})}),
     );
-    expect(says('Data from JamBase')).toBe(true);
+    expect(find('Concert data by JamBase')).toBeDefined();
     await press('Free');
-    expect(says('Data from JamBase')).toBe(false);
+    expect(find('Concert data by JamBase')).toBeUndefined();
     await press('All');
     await press('Bar gig');
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await press('Concert data by JamBase');
+    expect(openURL).toHaveBeenCalledWith('https://www.jambase.com');
     await press('Close event');
     await press('Map');
-    expect(says('Data from JamBase')).toBe(false);
+    expect(find('Concert data by JamBase')).toBeUndefined();
     await press('Map layers');
     await act(async () => tree.root.findByType(LayersPanel).props.onToggle('events'));
     await press('Close map layers');
-    expect(says('Data from JamBase')).toBe(true);
+    expect(find('Concert data by JamBase')).toBeDefined();
   });
 
   it('keeps a review as a draft on the phone, and says it is not posted', async () => {

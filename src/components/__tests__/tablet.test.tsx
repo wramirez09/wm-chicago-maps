@@ -9,11 +9,11 @@ import {settingsStorage} from '../../api/storage';
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../../api/client', () => ({...jest.requireActual('../../api/client'), apiRequest: jest.fn()}));
 
-const listing = (title: string, startsAt: string, free = false) => ({
+const listing = (title: string, startsAt: string, free = false, source = 'library') => ({
   type: 'Feature',
   geometry: {type: 'Point', coordinates: [-87.63, 41.88]},
   properties: {
-    id: title, title, startsAt, endsAt: null, venueName: 'Hall', placeId: null, source: 'library', url: null, free,
+    id: title, title, startsAt, endsAt: null, venueName: 'Hall', placeId: null, source, url: null, free,
   },
 });
 const turn = (width: number, height: number) => {
@@ -95,5 +95,27 @@ describe('on a tablet', () => {
     await act(async () => turn(834, 1194));
     await settle();
     expect(find('Concert').props.accessibilityState).toEqual({selected: true});
+  });
+
+  it('credits JamBase once on each screen that shows its events', async () => {
+    (apiRequest as jest.Mock).mockImplementation(async (path: string) => {
+      if (path === '/v1/events') {
+        return {type: 'FeatureCollection', features: [listing('Gig', '2026-12-27T04:00:00Z', false, 'jambase')]};
+      }
+      throw new Error('not in this test');
+    });
+    const credits = () =>
+      tree.root.findAll(n => typeof n.type === 'string' && n.props.accessibilityLabel === 'Concert data by JamBase').length;
+    await open(1194, 834);
+    expect(credits()).toBe(1);
+    await press('Events');
+    expect(credits()).toBe(1);
+    // The open event hides the map's credit.
+    await press('Gig');
+    expect(find('Close event')).toBeDefined();
+    expect(credits()).toBe(1);
+    await act(async () => turn(834, 1194));
+    await settle();
+    expect(credits()).toBe(1);
   });
 });

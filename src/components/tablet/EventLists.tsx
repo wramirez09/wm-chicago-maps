@@ -4,7 +4,8 @@ import {FlatList, Pressable, ScrollView, StyleSheet, Text, View} from 'react-nat
 import {HIGHLIGHT, inked, ON_HIGHLIGHT, ROUNDED, type Theme, useThemedStyles} from '../../config/theme';
 import type {Coordinates} from '../../lib/device/location';
 import {type EventFilters, hasMoreFilters, sectionsOf} from '../../lib/eventFilters';
-import {type DayOption, distanceLabel, type EventGroup, eventsCredit, whenLabel} from '../../lib/events';
+import {type DayOption, distanceLabel, type EventGroup, whenLabel} from '../../lib/events';
+import {EventsCredit} from '../EventsCredit';
 import {EventRow, EventsNote} from '../EventsPanel';
 import {TicketIcon} from '../tabIcons';
 import {DayChoices, EventSearch, FilterBar, FilterButton, TimeChoices, TypeChoices} from './EventControls';
@@ -24,6 +25,8 @@ export type EventListProps = {
   failed: boolean;
   onRetry: () => void;
   from: Coordinates | null;
+  /** Whether the map beside it already shows the credit its events need. */
+  credited: boolean;
   /** The one that is open beside the list. */
   open: EventGroup | null;
   onOpen: (event: EventGroup) => void;
@@ -42,16 +45,15 @@ function Note({loading, failed, onRetry, total}: EventListProps) {
   );
 }
 
-type HeadingProps = {title: string; onAll?: () => void; credit?: string | null};
+type HeadingProps = {title: string; onAll?: () => void};
 
-function Heading({title, onAll, credit}: HeadingProps) {
+function Heading({title, onAll}: HeadingProps) {
   const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.heading}>
       <Text style={styles.headingText} accessibilityRole="header">
         {title}
       </Text>
-      {credit ? <Text style={styles.credit}>{credit}</Text> : null}
       {onAll ? (
         <Pressable onPress={onAll} hitSlop={14} accessibilityRole="button" accessibilityLabel="See all events">
           <Text style={styles.link}>See all</Text>
@@ -63,11 +65,11 @@ function Heading({title, onAll, credit}: HeadingProps) {
 
 /** What is on, under the search field of a tablet on its side. */
 export function NearbyList(props: EventListProps & {title: string; onAll: () => void}) {
-  const {title, onAll, events, open, onOpen, from} = props;
+  const {title, onAll, events, open, onOpen, from, credited} = props;
   const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.fill}>
-      <Heading title={title} onAll={onAll} credit={eventsCredit(events)} />
+      <Heading title={title} onAll={onAll} />
       <FlatList
         data={events}
         keyExtractor={event => event.key}
@@ -76,17 +78,18 @@ export function NearbyList(props: EventListProps & {title: string; onAll: () => 
         renderItem={({item}) => <EventRow event={item} from={from} onPress={onOpen} selected={item.key === open?.key} />}
         ListEmptyComponent={<Note {...props} />}
       />
+      {credited ? null : <EventsCredit events={events} />}
     </View>
   );
 }
 
 /** What is on, in the sheet of an upright tablet. Search and filters stay put above the cards. */
 export function NearbyGrid(props: EventListProps & {title: string; onAll: () => void}) {
-  const {title, onAll, events, onOpen, from, filters, onFilters, onMore} = props;
+  const {title, onAll, events, onOpen, from, filters, onFilters, onMore, credited} = props;
   const styles = useThemedStyles(createStyles);
   return (
     <View style={[styles.fill, styles.wide]}>
-      <Heading title={title} onAll={onAll} credit={eventsCredit(events)} />
+      <Heading title={title} onAll={onAll} />
       <FilterBar filters={filters} onFilters={onFilters} onMore={onMore} />
       <FlatList
         data={events}
@@ -103,6 +106,7 @@ export function NearbyGrid(props: EventListProps & {title: string; onAll: () => 
         )}
         ListEmptyComponent={<Note {...props} />}
       />
+      {credited ? null : <EventsCredit events={events} />}
     </View>
   );
 }
@@ -115,9 +119,8 @@ function Gaps({count}: {count: number}) {
 
 /** The Events tab's list, with every filter that fits. */
 export function EventsColumn(props: EventListProps) {
-  const {events, open, onOpen, from, filters, onFilters, onMore, days, day, onDay} = props;
+  const {events, open, onOpen, from, filters, onFilters, onMore, days, day, onDay, credited} = props;
   const styles = useThemedStyles(createStyles);
-  const credit = eventsCredit(events);
   return (
     <View style={[styles.fill, styles.column]}>
       <Text style={styles.title} accessibilityRole="header">
@@ -131,7 +134,6 @@ export function EventsColumn(props: EventListProps) {
       <TimeChoices filters={filters} onFilters={onFilters} />
       <View style={styles.heading}>
         <TypeChoices filters={filters} onFilters={onFilters} />
-        {credit ? <Text style={styles.credit}>{credit}</Text> : null}
       </View>
       <FlatList
         data={events}
@@ -141,6 +143,7 @@ export function EventsColumn(props: EventListProps) {
         renderItem={({item}) => <EventRow event={item} from={from} onPress={onOpen} selected={item.key === open?.key} />}
         ListEmptyComponent={<Note {...props} />}
       />
+      {credited ? null : <EventsCredit events={events} />}
     </View>
   );
 }
@@ -149,7 +152,6 @@ export function EventsColumn(props: EventListProps) {
 export function AllEvents(props: EventListProps & {title: string; onBack: () => void}) {
   const {title, onBack, events, onOpen, from, filters, onFilters, onMore} = props;
   const styles = useThemedStyles(createStyles);
-  const credit = eventsCredit(events);
   return (
     <View style={[styles.fill, styles.wide]}>
       <View style={styles.heading}>
@@ -159,7 +161,7 @@ export function AllEvents(props: EventListProps & {title: string; onBack: () => 
         <Text style={[styles.title, styles.fill]} accessibilityRole="header">
           {title}
         </Text>
-        <Text style={styles.credit}>{[credit, counted(events.length)].filter(Boolean).join(' · ')}</Text>
+        <Text style={styles.count}>{counted(events.length)}</Text>
       </View>
       <FilterBar filters={filters} onFilters={onFilters} onMore={onMore} />
       <ScrollView contentContainerStyle={styles.grid} keyboardShouldPersistTaps="handled">
@@ -170,7 +172,7 @@ export function AllEvents(props: EventListProps & {title: string; onBack: () => 
               <Text style={styles.headingText} accessibilityRole="header">
                 {section.title}
               </Text>
-              <Text style={styles.credit}>{counted(section.events.length)}</Text>
+              <Text style={styles.count}>{counted(section.events.length)}</Text>
             </View>
             {rowsOf(section.events).map(row => (
               <View key={row[0].key} style={styles.cards}>
@@ -183,6 +185,7 @@ export function AllEvents(props: EventListProps & {title: string; onBack: () => 
           </View>
         ))}
       </ScrollView>
+      <EventsCredit events={events} />
     </View>
   );
 }
@@ -234,7 +237,7 @@ const createStyles = (theme: Theme) =>
     heading: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12},
     headingText: {...ROUNDED, fontSize: 17, lineHeight: 23, fontWeight: '800', color: theme.text},
     link: {...ROUNDED, fontSize: 15, fontWeight: '800', color: theme.link},
-    credit: {...ROUNDED, fontSize: 13, fontWeight: '600', color: theme.muted},
+    count: {...ROUNDED, fontSize: 13, fontWeight: '600', color: theme.muted},
     searchRow: {flexDirection: 'row', gap: 8},
     rows: {paddingVertical: 8, gap: 4},
     grid: {paddingTop: 2, paddingBottom: 24, gap: 14},

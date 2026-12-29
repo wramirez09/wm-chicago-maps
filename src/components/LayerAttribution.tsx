@@ -8,12 +8,14 @@ import {
   LAYER_SOURCES,
   type LayerVisibility,
 } from '../config/layers';
+import {type EventGroup, hasJamBase} from '../lib/events';
 import {ROUNDED, type Theme, useThemedStyles} from '../config/theme';
+import {EventsCredit} from './EventsCredit';
 
 type Props = {
   visibility: LayerVisibility;
-  /** Credit for the events on the map, when their source asks for one. */
-  eventsCredit?: string | null;
+  /** The events on the map, whose source may ask for a credit too. */
+  events?: readonly EventGroup[];
 };
 
 /**
@@ -30,7 +32,7 @@ type Props = {
  * to the full per-layer list. Only layers that are switched on are credited —
  * an attribution for data that is not being shown is noise.
  */
-export function LayerAttribution({visibility, eventsCredit}: Props) {
+export function LayerAttribution({visibility, events = []}: Props) {
   const styles = useThemedStyles(createStyles);
   const index = useLayers();
   const [expanded, setExpanded] = useState(false);
@@ -63,36 +65,39 @@ export function LayerAttribution({visibility, eventsCredit}: Props) {
     return [...grouped].map(([attribution, labels]) => ({attribution, labels}));
   }, [index.data, visibility]);
 
-  if (credits.length === 0 && !eventsCredit) {
+  if (credits.length === 0 && !hasJamBase(events)) {
     return null;
   }
 
   return (
-    <Pressable
-      testID="layer-attribution"
-      onPress={() => setExpanded(previous => !previous)}
-      style={styles.wrapper}
-      accessibilityRole="button"
-      accessibilityLabel={
-        expanded ? 'Hide map data credits' : 'Show map data credits'
-      }>
-      {expanded ? (
-        <View style={styles.list}>
-          {credits.map(({attribution, labels}) => (
-            <Text key={attribution} style={styles.text}>
-              <Text style={styles.label}>{labels.join(', ')}: </Text>
-              {attribution}
+    <View style={styles.wrapper}>
+      {credits.length > 0 ? (
+        <Pressable
+          testID="layer-attribution"
+          onPress={() => setExpanded(previous => !previous)}
+          accessibilityRole="button"
+          accessibilityLabel={
+            expanded ? 'Hide map data credits' : 'Show map data credits'
+          }>
+          {expanded ? (
+            <View style={styles.list}>
+              {credits.map(({attribution, labels}) => (
+                <Text key={attribution} style={styles.text}>
+                  <Text style={styles.label}>{labels.join(', ')}: </Text>
+                  {attribution}
+                </Text>
+              ))}
+            </View>
+          ) : (
+            <Text style={styles.text} numberOfLines={1}>
+              {summarize(credits)}
             </Text>
-          ))}
-        </View>
-      ) : credits.length > 0 ? (
-        <Text style={styles.text} numberOfLines={1}>
-          {summarize(credits)}
-        </Text>
+          )}
+        </Pressable>
       ) : null}
-      {/* Always in view: its terms ask for that. */}
-      {eventsCredit ? <Text style={styles.text}>{eventsCredit}</Text> : null}
-    </Pressable>
+      {/* Always in view, and a link of its own: its terms ask for that. */}
+      <EventsCredit events={events} small />
+    </View>
   );
 }
 

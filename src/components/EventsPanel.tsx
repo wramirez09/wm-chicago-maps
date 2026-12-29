@@ -3,8 +3,9 @@ import {ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View} from 're
 
 import {HIGHLIGHT, ON_HIGHLIGHT, ROUNDED, type Theme, useTheme, useThemedStyles} from '../config/theme';
 import type {Coordinates} from '../lib/device/location';
-import {type DayOption, distanceLabel, type EventGroup, eventsCredit, whenLabel} from '../lib/events';
+import {type DayOption, distanceLabel, type EventGroup, whenLabel} from '../lib/events';
 import {Choices} from './Choices';
+import {EventsCredit} from './EventsCredit';
 import {InkButton} from './InkButton';
 import {TicketIcon} from './tabIcons';
 
@@ -31,8 +32,6 @@ export function EventsPanel({days, day, onDay, events, loading, failed, onRetry,
     [events, filter],
   );
 
-  const credit = eventsCredit(shown);
-
   return (
     <View style={styles.panel}>
       <Text style={styles.title} accessibilityRole="header">
@@ -57,7 +56,6 @@ export function EventsPanel({days, day, onDay, events, loading, failed, onRetry,
       </View>
       <View style={styles.filters}>
         <Choices options={FILTERS} chosen={[filter]} onPress={setFilter} role="radio" />
-        {credit ? <Text style={styles.credit}>{credit}</Text> : null}
       </View>
       <FlatList
         data={shown}
@@ -78,6 +76,7 @@ export function EventsPanel({days, day, onDay, events, loading, failed, onRetry,
           />
         }
       />
+      <EventsCredit events={shown} />
     </View>
   );
 }
@@ -167,7 +166,6 @@ const createStyles = (theme: Theme) =>
     dayDate: {...ROUNDED, fontSize: 17, fontWeight: '800', color: theme.text},
     onHighlight: {color: ON_HIGHLIGHT},
     filters: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
-    credit: {...ROUNDED, fontSize: 12, color: theme.muted},
     list: {paddingTop: 2, paddingBottom: 16, gap: 14},
     empty: {alignItems: 'flex-start', gap: 12},
     note: {...ROUNDED, fontSize: 15, color: theme.muted},

@@ -187,9 +187,8 @@ export function whenLabel({ongoing, times}: EventGroup): string {
 /** What fits on a map pin. */
 export const pinLabel = ({ongoing, times}: EventGroup) => (ongoing ? 'On now' : clock(times[0].start));
 
-/** The credit JamBase's terms ask for wherever its events appear, if any do. */
-export const eventsCredit = (events: readonly EventGroup[]): string | null =>
-  events.some(({source}) => source === 'jambase') ? 'Data from JamBase' : null;
+/** Whether any came from JamBase, which must then be credited. */
+export const hasJamBase = (events: readonly EventGroup[]) => events.some(({source}) => source === 'jambase');
 
 /** Whether anyone could have been to it yet. */
 export const hasStarted = ({times}: EventGroup, now: number) => times[0].start <= now;

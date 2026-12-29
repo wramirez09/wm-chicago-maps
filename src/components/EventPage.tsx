@@ -3,8 +3,9 @@ import {Linking, Share, StyleSheet, Text, View} from 'react-native';
 
 import {ROUNDED, type Theme, useThemedStyles} from '../config/theme';
 import type {Coordinates} from '../lib/device/location';
-import {clock, distanceLabel, type EventGroup, eventsCredit, hasStarted, whenLabel} from '../lib/events';
+import {clock, distanceLabel, type EventGroup, hasStarted, whenLabel} from '../lib/events';
 import type {ReviewDraft, ReviewSubject} from '../lib/reviewDrafts';
+import {EventsCredit} from './EventsCredit';
 import {InkButton} from './InkButton';
 import {Page} from './Page';
 import {ReviewsSection} from './ReviewParts';
@@ -18,16 +19,17 @@ type Props = {
   onClose?: () => void;
   /** Beside the list on a tablet, rather than over everything. */
   inset?: boolean;
+  /** Whether the map or list beside it already shows the credit its source needs. */
+  credited?: boolean;
   onDirections: (event: EventGroup) => void;
   onWrite: (subject: ReviewSubject) => void;
 };
 
 /** Everything the listing says about one event. */
-export function EventPage({event, dayName, from, draft, onClose, inset, onDirections, onWrite}: Props) {
+export function EventPage({event, dayName, from, draft, onClose, inset, credited, onDirections, onWrite}: Props) {
   const styles = useThemedStyles(createStyles);
   const when = event.ongoing ? whenLabel(event) : `${dayName}, ${whenLabel(event)}`;
   const {url} = event;
-  const credit = eventsCredit([event]);
   return (
     <Page
       title="Event"
@@ -74,8 +76,6 @@ export function EventPage({event, dayName, from, draft, onClose, inset, onDirect
         />
       ) : null}
 
-      {credit ? <Text style={styles.note}>{credit}</Text> : null}
-
       {hasStarted(event, Date.now()) || draft ? (
         <ReviewsSection
           subject={{key: `event:${event.key}`, title: event.title, subtitle: event.venue ?? 'Event'}}
@@ -85,6 +85,8 @@ export function EventPage({event, dayName, from, draft, onClose, inset, onDirect
       ) : (
         <Text style={styles.note}>You can review this once it has started.</Text>
       )}
+
+      {credited ? null : <EventsCredit events={[event]} />}
     </Page>
   );
 }
