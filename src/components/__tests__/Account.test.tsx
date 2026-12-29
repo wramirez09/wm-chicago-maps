@@ -51,8 +51,9 @@ describe('signing in', () => {
   });
 
   it('says so when it fails, but not when the person just closes the page', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
     await press('Sign in');
-    (authorize as jest.Mock).mockRejectedValueOnce(Object.assign(new Error('closed'), {code: 'user_cancelled'}));
+    (authorize as jest.Mock).mockRejectedValueOnce(new Error('(org.openid.appauth.general error -3.)'));
     await press('Continue with Apple');
     expect(says(/couldn’t sign you in/)).toBe(false);
 

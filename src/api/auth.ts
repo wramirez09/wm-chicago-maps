@@ -23,6 +23,15 @@ const PROVIDERS: Record<SignInProvider, string> = {apple: 'SignInWithApple', goo
 /** Whether this build knows where to sign in. */
 export const canSignIn = Boolean(AUTH_DOMAIN && AUTH_CLIENT_ID);
 
+/**
+ * The library has no code of its own for a closed sheet, only AppAuth's error in
+ * the message: number -3 on iOS, "User cancelled flow" on Android.
+ */
+function wasClosed(error: unknown): boolean {
+  const message = (error as {message?: string} | null)?.message ?? '';
+  return /org\.openid\.appauth\.general error -3\b|User cancelled flow/.test(message);
+}
+
 /** Resolves true once signed in, or false if the person closed the sheet. */
 export async function signIn(provider: SignInProvider): Promise<boolean> {
   if (!AUTH_DOMAIN || !AUTH_CLIENT_ID) {
@@ -50,8 +59,13 @@ export async function signIn(provider: SignInProvider): Promise<boolean> {
     });
     return true;
   } catch (error) {
-    if ((error as {code?: string})?.code === 'user_cancelled') {
+    if (wasClosed(error)) {
       return false;
+    }
+    if (__DEV__) {
+      // The screen only says it failed. Neither of these holds a token or a code.
+      const {code, message} = error as {code?: string; message?: string};
+      console.warn(`Sign-in failed: ${code}: ${message}`);
     }
     throw error;
   }

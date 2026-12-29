@@ -2169,7 +2169,7 @@ SPEC CHECKSUMS:
   React-Mapbuffer: fedd8e34e26194cf70bd66e77c49170e22d88b82
   React-microtasksnativemodule: aa3ea1db91e208694042bd8af0bda65202f4a68d
   React-mutationobservernativemodule: 2dcf0e333fe6621c3ffea838fcc48d54435724a1
-  react-native-app-auth: 7497c27848b48d32d25054b70f58e126da8e3a35
+  react-native-app-auth: e39cb7d151adc4e15c3123caba83fd2e25cf0a98
   react-native-config: 1f8b53731b01fef64f9908297d23867691e68dfc
   react-native-geolocation: 7318922b2dad168bd23eba154c1392a0b059e9dc
   react-native-safe-area-context: 352ca3a1d913db1068dcd86669bf60d59608d6eb

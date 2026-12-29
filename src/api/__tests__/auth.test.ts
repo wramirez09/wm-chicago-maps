@@ -47,13 +47,17 @@ describe('signIn', () => {
     expect(isSignedIn()).toBe(true);
   });
 
-  it('resolves false when the person closes the sheet', async () => {
-    authorizeMock.mockRejectedValue(Object.assign(new Error('closed'), {code: 'user_cancelled'}));
+  it.each([
+    ['iOS', 'authentication_failed', 'The operation couldn’t be completed. (org.openid.appauth.general error -3.)'],
+    ['Android', 'authentication_error', 'User cancelled flow'],
+  ])('resolves false when the person closes the sheet on %s', async (_, code, message) => {
+    authorizeMock.mockRejectedValue(Object.assign(new Error(message), {code}));
     await expect(signIn('google')).resolves.toBe(false);
     expect(isSignedIn()).toBe(false);
   });
 
   it('passes on any other failure', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
     authorizeMock.mockRejectedValue(Object.assign(new Error('no'), {code: 'access_denied'}));
     await expect(signIn('google')).rejects.toThrow('no');
     expect(isSignedIn()).toBe(false);
